@@ -1,7 +1,7 @@
 # ![Mac Blue Apple · Windows 11 · Intel x64](docs/assets/masthead.svg)
 
 <p align="center">
-  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; v1.1.3
+  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; v1.1.4
 </p>
 
 <p align="center">
@@ -80,6 +80,7 @@ GPU 版通过第三方 reims-vgpu Beta 新建 `mba-tahoe-26-4`，与原 VMware �
 - **安装前**确认 Windows Hypervisor Platform 已启用，显卡驱动支持 Vulkan。若 Apple 目录已下架 26.4，且手头没有可信的离线镜像，安装会停止。
 - **安装时**主机需联网下载组件，虚拟机暂时断网。请按指南核对新虚拟盘及安装介质，再选择对应的离线安装步骤。
 - **进入桌面后**运行 `sw_vers`，核对版本 `26.4` 和构建号 `25E246`。正常关机，在启动器点「完成安装并联网」，输入 `y` 确认弹出安装盘并恢复 NAT，再次开机。
+- **应用异常回退时**可关机后尝试一次「兼容启动」。仅限已弹出安装盘的默认 GPU 配置，普通启动可恢复原有 CPU 行为。详见[适用条件与验证方法](GPU.md#兼容启动)。
 
 **关闭启动器不会关闭虚拟机。** 两版都可拖动插画、蓝标或标题来移动窗口。右上角的圆形按钮用于最小化和关闭。结束使用时，请从 macOS 苹果菜单正常关机。
 

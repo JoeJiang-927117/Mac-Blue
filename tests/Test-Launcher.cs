@@ -85,6 +85,7 @@ class LauncherTest
         string file = args[0];
         bool gpu = file.EndsWith("-GPU.exe",StringComparison.Ordinal);
         var assembly = Assembly.LoadFrom(file);
+        Check(assembly.GetName().Version.Equals(new Version(1,1,4,0)), "launcher version");
         var type = assembly.GetType("Launcher",true);
         string script = gpu ? "TryGPU.ps1" : "Setup.ps1";
         string root = Path.Combine(Path.GetTempPath(),"蓝色 [test] " + Guid.NewGuid().ToString("N"));
@@ -115,6 +116,9 @@ class LauncherTest
                     VerifyFile(file + ".png",file + ".restored.png");
                 var picker = view.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>())
                     .Single(b => b.AccessibleName == "显示模式");
+                var compat = view.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>())
+                    .SingleOrDefault(b => b.Text == "兼容启动");
+                Check(gpu ? compat != null && compat.Visible && compat.Enabled : compat == null, "GPU compat button");
                 Check(picker.Visible && picker.Enabled, "visible dropdown");
                 picker.PerformClick();
                 Application.DoEvents();
@@ -125,13 +129,13 @@ class LauncherTest
                 menu.Close();
                 Application.DoEvents();
                 string[] expected = gpu ? new [] {"Keep","Native","Steady","High","Wide","Tall"} : new [] {""," -Windowed"};
-                string[] actions = gpu ? new [] {"Start","Check","Manage","Eject"} : new [] {"Start","Check"};
+                string[] actions = gpu ? new [] {"Start","Compat","Check","Manage","Eject"} : new [] {"Start","Check"};
                 foreach (string action in actions) {
                     for (int i=0; i<expected.Length; i++) {
                         mode.SetValue(view,i,null);
                         var ps = (ProcessStartInfo)type.GetMethod("Prepare").Invoke(view,new object[] {action,root});
                         string path = Path.Combine(root,script);
-                        string flags = gpu ? " -Action " + action + (action == "Start" ? " -DisplayMode " + expected[i] : "")
+                        string flags = gpu ? " -Action " + action + (action == "Start" || action == "Compat" ? " -DisplayMode " + expected[i] : "")
                                            : (action == "Start" ? expected[i] : " -CheckOnly");
                         Check(ps.Arguments == "-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File \"" +
                             path + "\" -FromLauncher" + flags,"command " + ps.Arguments);

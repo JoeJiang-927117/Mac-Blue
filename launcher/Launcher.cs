@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mac Blue Apple")]
 [assembly: AssemblyDescription("Windows launcher for Mac-Blue-Apple")]
-[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.1.4.0")]
 
 internal sealed class Launcher : Form
 {
@@ -213,8 +213,9 @@ internal sealed class Launcher : Form
         ActionButton(controls,"启动 macOS",0,125,251,50,Finish.Launch,delegate { Run("Start"); });
         ActionButton(controls,"环境检查",264,125,162,50,Finish.Outline,delegate { Run("Check"); });
 #if GPU
-        ActionButton(controls,"管理虚拟机",72,181,130,32,Finish.Link,delegate { Run("Manage"); });
-        ActionButton(controls,"完成安装并联网",212,181,161,32,Finish.Link,delegate { Run("Eject"); });
+        ActionButton(controls,"兼容启动",0,181,114,32,Finish.Link,delegate { Run("Compat"); });
+        ActionButton(controls,"管理虚拟机",118,181,132,32,Finish.Link,delegate { Run("Manage"); });
+        ActionButton(controls,"完成安装并联网",254,181,172,32,Finish.Link,delegate { Run("Eject"); });
 #else
         ActionButton(controls,"Workstation Pro 17.6+  安装指引   ↗",59,181,308,32,Finish.Link,
             delegate { Open("https://knowledge.broadcom.com/external/article/368667/"); });
@@ -303,7 +304,8 @@ internal sealed class Launcher : Form
         string flags;
 #if GPU
         switch (operation) {
-            case "Start": flags = " -Action Start -DisplayMode " + ProfileKeys[ModeIndex]; break;
+            case "Start": case "Compat":
+                flags = " -Action " + operation + " -DisplayMode " + ProfileKeys[ModeIndex]; break;
             case "Manage": case "Check": case "Eject": flags = " -Action " + operation; break;
             default: throw new ArgumentException("未知操作");
         }

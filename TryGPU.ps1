@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('Start','Check','Eject','Manage')][string]$Action = 'Start',
+    [ValidateSet('Start','Compat','Check','Eject','Manage')][string]$Action = 'Start',
     [ValidateSet('Keep','Native','Steady','High','Wide','Tall')][string]$DisplayMode = 'Keep',
     [switch]$FromLauncher
 )
@@ -116,6 +116,28 @@ function Get-InstallerOptions([string]$Directory) {
     return @('--macos','26.4','--offline')
 }
 
+# Only the pinned reims-ctl's stock q35 profile. Do not rewrite vm.toml or the EFI disk.
+function Assert-CompatVM([string]$Ctl, $VM) {
+    if (!$VM -or $VM.state -ne 'stopped' -or !$VM.dir) {
+        throw '兼容启动只用于已安装且已关机的 26.4 虚拟机。首次安装请用「启动 macOS」。'
+    }
+    $info = @(& $Ctl show $vmName)
+    if ($LASTEXITCODE -ne 0 -or !($info -match '^\s+installer\s+none\s*$')) {
+        throw '无法确认安装盘已弹出。请先正常完成安装并联网。'
+    }
+    if (!($info -match '^\s+graphics\s+reims-vgpu,') -or
+        !($info -match '^\s+cpu model\s+Skylake-Client-noTSX-IBRS\s*$') -or
+        ($info -match '^\s+extra args\s+')) {
+        throw '兼容启动需要默认 CPU、reims-vgpu 且无额外 QEMU 参数。可使用普通启动。'
+    }
+    # show omits cpu_flags. Accept only the single line emitted by this version.
+    $settings = @(Get-Content -LiteralPath (Join-Path $VM.dir 'vm.toml') -Encoding UTF8 -ErrorAction Stop)
+    $flags = @($settings -match '^\s*cpu_flags\s*=')
+    if ($flags.Count -ne 1 -or $flags[0].Trim() -cne 'cpu_flags = "+ssse3,+sse4.2,+popcnt,+avx,+aes,+xsave,+xsaveopt,check"') {
+        throw 'CPU 标志不符合默认配置。为避免冲突，请使用普通启动。'
+    }
+}
+
 function Start-ReimsVM([string]$Ctl, [string]$Operation) {
     $checks = & $Ctl doctor
     $code = $LASTEXITCODE
@@ -143,6 +165,13 @@ function Start-ReimsVM([string]$Ctl, [string]$Operation) {
         if ($LASTEXITCODE -ne 0) { throw '安装盘已弹出，联网设置未成功。可在关机状态重试「完成安装并联网」。' }
         Write-Host '已弹出安装盘并启用 NAT。下次启动后在 Mac 终端运行 sw_vers -productVersion 确认版本。'
         return
+    }
+    $startOptions = @()
+    if ($Operation -eq 'Compat') {
+        Assert-CompatVM $Ctl $vm
+        # One start only. Keep reims-ctl's -cpu, WHPX, GPU and frequency reporting.
+        $startOptions = @('--extra-args', '-global x86_64-cpu.hypervisor=off')
+        Write-Host '本次尝试 CPU 兼容模式。若启动、图形或计时异常，关机后使用普通启动。'
     }
     $display = @(Get-DisplayOptions $DisplayMode)
     if (!$vm) {
@@ -179,7 +208,7 @@ function Start-ReimsVM([string]$Ctl, [string]$Operation) {
         }
     }
     Write-Host 'Ctrl+Alt+Win 把快捷键交还 Windows。请在 macOS 内关机，避免强制断电。'
-    & $Ctl start $vmName
+    & $Ctl start $vmName @startOptions
     if ($LASTEXITCODE -ne 0) { throw '启动失败，请检查 WHPX、显卡驱动和可用内存。' }
 }
 

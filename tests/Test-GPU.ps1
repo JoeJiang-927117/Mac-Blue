@@ -31,6 +31,14 @@ function Invoke-FakeCtl {
     switch ($args[0]) {
         'doctor' { $global:LASTEXITCODE = 1; $checksOK; $noSource }
         'list' { $inventory }
+        'show' { $details; if ($failShow) { $global:LASTEXITCODE = 1 } }
+        'start' {
+            if ($args.Count -gt 2) {
+                Assert-GPU ($args.Count -eq 4 -and $args[2] -ceq '--extra-args' -and
+                    $args[3] -ceq '-global x86_64-cpu.hypervisor=off') '额外 QEMU 参数必须合并为一个字符串'
+            }
+            if ($failStart) { $global:LASTEXITCODE = 1 }
+        }
         'eject' { if ($failEject) { $global:LASTEXITCODE = 1 } }
         'create' { if ($failCreate) { $global:LASTEXITCODE = 1 } }
         'set' { if ($failSet) { $global:LASTEXITCODE = 1 } }
@@ -121,6 +129,46 @@ Write-Host 'PASS  试用版确认、创建、重复启动保护和恢复盘管�
 $root = Join-Path ([IO.Path]::GetTempPath()) ('MBA-GPU-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
 try {
+    $DisplayMode = 'Keep'
+    $inventory = '[]'
+    Assert-GPUFailure { Run-Case Compat } '已安装'
+    Assert-GPU ($calls.Count -eq 3) '兼容启动不能创建虚拟机'
+    $inventory = '[{"name":"mba-tahoe-26-4","state":"running"}]'
+    Assert-GPUFailure { Run-Case Compat } '已关机'
+    $inventory = ConvertTo-Json -InputObject @(@{name=$vmName;state='stopped';dir=$root}) -Compress
+    $stock = @('  graphics      reims-vgpu, its own GPU device and macOS drivers',
+        '  cpu model     Skylake-Client-noTSX-IBRS','  installer     none')
+    $details = $stock
+    $file = Join-Path $root 'vm.toml'
+    $cpu = 'cpu_flags = "+ssse3,+sse4.2,+popcnt,+avx,+aes,+xsave,+xsaveopt,check"'
+    Set-Content -LiteralPath $file -Value @('[q35]', $cpu) -Encoding UTF8
+    $before = (Get-FileHash -LiteralPath $file).Hash
+    Run-Case Compat
+    Assert-GPU ($calls.Count -eq 5 -and $calls[3] -eq "show $vmName" -and
+        $calls[4] -ceq "start $vmName --extra-args -global x86_64-cpu.hypervisor=off") '兼容启动参数不正确'
+    Assert-GPU ((Get-FileHash -LiteralPath $file).Hash -eq $before) '不得持久化兼容设置'
+    $failStart = $true
+    Assert-GPUFailure { Run-Case Compat } '启动失败'
+    Assert-GPU ($calls.Count -eq 5) '不能自动重试启动'
+    $failStart = $false
+    Run-Case Start
+    Assert-GPU ($calls.Count -eq 4 -and $calls[3] -ceq "start $vmName") '普通启动不继承兼容设置'
+    $failShow = $true
+    Assert-GPUFailure { Run-Case Compat } '安装盘'
+    $failShow = $false
+    $details = $stock -replace 'none','installer.img'
+    Assert-GPUFailure { Run-Case Compat } '安装盘'
+    $details = $stock -replace 'Skylake-Client-noTSX-IBRS','host'
+    Assert-GPUFailure { Run-Case Compat } '默认 CPU'
+    $details = $stock -replace 'reims-vgpu','vmware-svga'
+    Assert-GPUFailure { Run-Case Compat } 'reims-vgpu'
+    $details = $stock + '  extra args    -cpu host,hv-passthrough'
+    Assert-GPUFailure { Run-Case Compat } '额外 QEMU'
+    $details = $stock
+    Set-Content -LiteralPath $file -Value ($cpu -replace 'check','+hypervisor,check')
+    Assert-GPUFailure { Run-Case Compat } 'CPU 标志'
+    Assert-GPU ($calls.Count -eq 4) '冲突时不得启动'
+    Write-Host 'PASS  兼容启动仅限已弹盘的默认配置，拒绝冲突，不持久化'
     $packageDir = $root
     $inventory = '[]'
     $img = Join-Path $root 'macOS-Tahoe-26.4-25E246-offline-installer.img'

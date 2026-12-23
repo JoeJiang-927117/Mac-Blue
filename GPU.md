@@ -72,6 +72,29 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\TryGPU.ps1 -Acti
 - [上游已知问题](https://github.com/steelbrain/reims-vgpu/blob/2026-12-22.6f5b0c8/docs/known-issues.md) 涉及 Windows 音画同步、4K 解码、触控板滚动、蓝牙和部分 GPU。该版本不提供 HDR 输出。Apple 账号、iMessage、隔空投送、接力、受保护视频以及 Apple 芯片专属功能均不能承诺可用。
 - 若要回到 VMware，请先在 Tahoe 内关机，再双击 Start.cmd。无需改动原虚拟机。
 
+## 兼容启动
+
+仅在已安装的 Tahoe 26.4（25E246）上尝试。先确认普通启动可用并记录应用表现，正常关机后点「兼容启动」，也可执行以下命令。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\TryGPU.ps1 -Action Compat
+```
+
+此入口要求已弹出安装盘、虚拟机已关机、使用默认 CPU 型号与标志、reims-vgpu 图形设备且没有额外 QEMU 参数。它只向本次 `reims-ctl start` 传递 CPU 属性，不保存 CPU 设置。显示模式仍按原规则保存。保留 WHPX、q35、GPU 选择及频率报告，不再追加第二组 CPU 或机器参数。安装、恢复和普通启动请用「启动 macOS」。
+
+本版使用 [reims-util fbf681d](https://github.com/steelbrain/reims-util/blob/fbf681d0a988c1fa738de897bc6c75c8158a99ab/src/opencore/config.rs) 生成的 OpenCore 1.0.8 配置。默认的两条配套内核补丁已覆盖 Darwin 25.4.0 的版本范围，未限定为仅在该版本运行。GPU 扩展依次为 Graft、ReimsGraphics、RgfxGate。保留该配置，不叠加 Lilu、VMHide 或重复补丁，不改写现有 EFI 镜像。
+
+在 macOS 终端用 `sw_vers`、`uname -r`、`sysctl kern.hv_vmm_present` 和 `sysctl machdep.cpu.features` 分别记录两个模式的结果。内核报告值和应用直接读取的 CPUID 可能不同。[WHPX](https://github.com/steelbrain/qemu-reims-vgpu/blob/992d4da2a182769e482793351482644d0195db60/target/i386/whpx/whpx-all.c#L2989) 在部分配置下会重新置位。请对比目标应用、Metal、视频解码、网络和时钟。若有异常，正常关机后用「启动 macOS」恢复默认 CPU 行为。尚未在 Windows 实机上验证此模式。
+
 ## 验证范围
 
 `tests/Test-GPU.ps1` 模拟 Windows 主机与 reims-ctl 的状态变化。传入 `-ZipPath` 指向上游 ZIP 可额外测试真实发布包的校验、解压及损坏检测。实际显卡渲染、整机稳定性与应用兼容性必须在有 WHPX 和 Vulkan 的 Windows 主机上验证。
+
+Linux 下可用 Python 3、mtools、同版本 reims-vgpu 的 Linux x86-64 解压目录和 OpenCore 1.0.8 的校验器生成临时镜像并检查实际的配置。首次生成时 reims-util 会下载并校验 OpenCore 和 OcBinaryData。以下两条命令分别用于新建测试镜像和检查已提取的原版配置。
+
+```bash
+bash tests/test-opencore.sh /path/to/reims-vgpu-2026-12-22.6f5b0c8-linux-x86_64 /path/to/ocvalidate.linux
+python3 tests/test-opencore.py /path/to/config.plist --ocvalidate /path/to/ocvalidate.linux
+```
+
+检查包括字典键唯一性、扩展顺序、补丁完整性、Darwin 版本范围和 CPUID 掩码。配置校验不能证明补丁在指定系统构建上命中。
