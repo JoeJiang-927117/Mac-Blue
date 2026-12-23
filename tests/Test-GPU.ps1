@@ -31,6 +31,7 @@ function Invoke-FakeCtl {
     switch ($args[0]) {
         'doctor' { $global:LASTEXITCODE = 1; $checksOK; $noSource }
         'list' { $inventory }
+        'eject' { if ($failEject) { $global:LASTEXITCODE = 1 } }
         'create' { if ($failCreate) { $global:LASTEXITCODE = 1 } }
         'set' { if ($failSet) { $global:LASTEXITCODE = 1 } }
     }
@@ -42,25 +43,29 @@ function Run-Case([string]$Operation) {
     Start-ReimsVM 'Invoke-FakeCtl' $Operation
 }
 $inventory = '[]'
+$packageDir = Join-Path ([IO.Path]::GetTempPath()) ('no-local-media-' + [guid]::NewGuid().ToString('N'))
 $consent = 'n'
 Run-Case Check
 Assert-GPU (($calls -join '|') -eq 'doctor|gpus') '检测不应读取或改动虚拟机'
 Run-Case Start
 Assert-GPU ($calls.Count -eq 3) '取消时不应创建'
 $consent = 'y'
+$inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
+Assert-GPUFailure { Run-Case Eject } '未找到 26.4'
+Assert-GPU ($calls.Count -eq 3) '不能更改旧虚拟机'
 $failCreate = $true
 Assert-GPUFailure { Run-Case Start } '创建失败'
-Assert-GPU ($calls.Count -eq 4) '创建失败不应启动'
+Assert-GPU ($calls.Count -eq 4 -and $calls[3] -match '^create mba-tahoe-26-4 --macos 26\.4 --offline --network false ') '创建失败不应启动或回退版本'
 $failCreate = $false
 Run-Case Start
-Assert-GPU ($calls[3] -ceq 'create mba-tahoe --macos tahoe --graphics reims-vgpu --gpu auto --cpus 4 --memory 8G --disk-size 128G --borderless true --refresh-rate auto --prev-lang zh-Hans:252 --ssh-port 0') '新虚拟机参数不正确'
-Assert-GPU ($calls[4] -eq 'start mba-tahoe') '应启动已创建的虚拟机'
-$inventory = '[{"name":"mba-tahoe","state":"running"}]'
+Assert-GPU ($calls[3] -ceq 'create mba-tahoe-26-4 --macos 26.4 --offline --network false --graphics reims-vgpu --gpu auto --cpus 4 --memory 8G --disk-size 128G --borderless true --refresh-rate auto --prev-lang zh-Hans:252 --ssh-port 0') '新虚拟机参数不正确'
+Assert-GPU ($calls[4] -eq 'start mba-tahoe-26-4') '应启动已创建的虚拟机'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"running"}]'
 Run-Case Start
 Assert-GPU ($calls.Count -eq 3) '运行时不应重复创建或启动'
-$inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"stopped"}]'
 Run-Case Start
-Assert-GPU ($calls.Count -eq 4 -and $calls[3] -eq 'start mba-tahoe') '已有虚拟机应直接启动'
+Assert-GPU ($calls.Count -eq 4 -and $calls[3] -eq 'start mba-tahoe-26-4') '已有虚拟机应直接启动'
 foreach ($mode in @{
     Native = '--borderless true --refresh-rate auto'
     Steady = '--borderless true --refresh-rate 60'
@@ -70,7 +75,7 @@ foreach ($mode in @{
 }.GetEnumerator()) {
     $DisplayMode = $mode.Key
     Run-Case Start
-    Assert-GPU ($calls[3] -ceq "set mba-tahoe $($mode.Value)" -and $calls[4] -ceq 'start mba-tahoe') '未按所选模式更新显示设置'
+    Assert-GPU ($calls[3] -ceq "set mba-tahoe-26-4 $($mode.Value)" -and $calls[4] -ceq 'start mba-tahoe-26-4') '未按所选模式更新显示设置'
 }
 $DisplayMode = 'High'
 $failSet = $true
@@ -84,14 +89,30 @@ $lowSpace = $false
 $inventory = '[]'
 Run-Case Start
 Assert-GPU ($calls[3] -match 'create .* --refresh-rate 120 ') '新建时应应用高刷设置'
-$inventory = '[{"name":"mba-tahoe","state":"running"}]'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"running"}]'
 Run-Case Start
 Assert-GPU ($calls.Count -eq 3) '已在运行不应更新显示设置'
-$inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"stopped"}]'
 Write-Host 'PASS  显示模式与设置失败保护'
+$consent = 'n'
 Run-Case Eject
-Assert-GPU ($calls[3] -eq 'eject mba-tahoe') '弹出安装盘失败'
-$inventory = '[{"name":"mba-tahoe","state":"broken"}]'
+Assert-GPU ($calls.Count -eq 3) '用户取消不应弹出或联网'
+$consent = 'y'
+$failEject = $true
+Assert-GPUFailure { Run-Case Eject } '未能弹出'
+Assert-GPU ($calls.Count -eq 4) '弹出失败不应联网'
+$failEject = $false
+$failSet = $true
+Assert-GPUFailure { Run-Case Eject } '联网设置未成功'
+$failSet = $false
+Run-Case Eject
+Assert-GPU ($calls[3] -eq 'eject mba-tahoe-26-4') '弹出安装盘失败'
+Assert-GPU ($calls[4] -eq 'set mba-tahoe-26-4 --network true --ssh-port 0') '弹盘后应开启 NAT 且不转发 SSH'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"running"}]'
+Assert-GPUFailure { Run-Case Eject } '关机后'
+Assert-GPU ($calls.Count -eq 3) '运行时不应弹出或联网'
+Write-Host 'PASS  精确安装 26.4、旧虚拟机隔离、弹盘与联网保护'
+$inventory = '[{"name":"mba-tahoe-26-4","state":"broken"}]'
 Assert-GPUFailure { Run-Case Start } 'broken'
 $inventory = 'unknown'
 Assert-GPUFailure { Run-Case Start } '无法读取'
@@ -100,6 +121,22 @@ Write-Host 'PASS  试用版确认、创建、重复启动保护和恢复盘管�
 $root = Join-Path ([IO.Path]::GetTempPath()) ('MBA-GPU-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
 try {
+    $packageDir = $root
+    $inventory = '[]'
+    $img = Join-Path $root 'macOS-Tahoe-26.4-25E246-offline-installer.img'
+    Set-Content -LiteralPath $img -Value 'truncated'
+    $consent = 'n'
+    Assert-GPUFailure { Get-InstallerOptions $root } '已取消'
+    $consent = 'y'
+    Assert-GPUFailure { Run-Case Start } '过小'
+    Assert-GPU ($calls.Count -eq 3) '不应创建或回退'
+    & {
+        function Get-Item { @{Length=20GB} }
+        Run-Case Start
+        Assert-GPU ($calls[3].Contains("--installer $img --network false")) '本地镜像应离线使用'
+        Assert-GPU ($calls[3] -notmatch '--macos') '不能混用本地镜像和目录下载'
+    }
+    Write-Host 'PASS  26.4 本地镜像确认、缺损拒绝和离线启动参数'
     $bad = Join-Path $root 'bad.zip'
     Set-Content -LiteralPath $bad -Value 'bad'
     Assert-GPUFailure { Install-ReimsPackage $root $bad } 'SHA-256'

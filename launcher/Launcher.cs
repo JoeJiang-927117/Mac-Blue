@@ -10,15 +10,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mac Blue Apple")]
 [assembly: AssemblyDescription("Windows launcher for Mac-Blue-Apple")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
 
 internal sealed class Launcher : Form
 {
 #if GPU
     const string Edition = "GPU";
     const string Script = "TryGPU.ps1";
-    const string Subtitle = "GPU   /   macOS Tahoe 26.4+   ·   Beta";
-    const string Guide = "首次使用请先关闭 VMware，检查 WHPX 和 Vulkan。";
+    const string Subtitle = "GPU   /   macOS Tahoe 26.4   ·   Beta";
+    const string Guide = "26.4 离线安装。首次进入桌面并关机后，点击「完成安装并联网」。";
     const string Shortcut = "释放快捷键     Ctrl + Alt + Win";
     const string Note = "关机后可保存设置。实际帧率受屏幕和显卡性能限制。";
     const string Login = "可在系统设置中尝试登录，兼容性尚未验证。";
@@ -57,8 +57,33 @@ internal sealed class Launcher : Form
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
-    [DllImport("dwmapi.dll")]
-    static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    protected override CreateParams CreateParams
+    {
+        get {
+            var cp = base.CreateParams;
+            // Keep the taskbar minimize/restore behavior without a native caption.
+            const int WS_MINIMIZEBOX = 0x20000, WS_SYSMENU = 0x80000, WS_CAPTION = 0xc00000;
+            if (Windows && FormBorderStyle == FormBorderStyle.None)
+                cp.Style = (cp.Style | WS_MINIMIZEBOX | WS_SYSMENU) & ~WS_CAPTION;
+            return cp;
+        }
+    }
+
+    void DragWindow(object sender, MouseEventArgs e)
+    {
+        if (!Windows || e.Button != MouseButtons.Left || WindowState != FormWindowState.Normal) return;
+        const int WM_NCLBUTTONDOWN = 0x00a1, HTCAPTION = 2;
+        var screen = ((Control)sender).PointToScreen(e.Location);
+        int packed = (screen.X & 0xffff) | (screen.Y << 16);
+        ReleaseCapture();
+        SendMessage(Handle,WM_NCLBUTTONDOWN,(IntPtr)HTCAPTION,(IntPtr)packed);
+    }
 
     [STAThread]
     static void Main()
@@ -148,13 +173,14 @@ internal sealed class Launcher : Form
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96,96);
+        FormBorderStyle = FormBorderStyle.None;
         ClientSize = new Size(920,612);
         BackColor = Palette.Night;
         Font = new Font(Typeface,10);
         Text = "Mac Blue Apple   ·   " + Edition;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
+        ShowInTaskbar = true;
         MaximizeBox = false;
-        AutoScroll = true;
+        AutoScroll = false;
         StartPosition = FormStartPosition.CenterScreen;
         if (Windows) Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         cover = new Cover {
@@ -163,9 +189,13 @@ internal sealed class Launcher : Form
         Controls.Add(cover);
         DoubleBuffered = true;
         Controls.Add(new Seal(Artwork("Blue.png")) { Bounds = new Rectangle(451,34,70,70) });
-        Caption(this,"Mac Blue Apple",541,27,299,52,26,Palette.Light,false,Windows ? "Georgia" : "DejaVu Serif");
-        Caption(this,Subtitle,546,77,298,26,10,Palette.Gold);
+        Caption(this,"Mac Blue Apple",537,29,267,50,23,Palette.Light,false,Windows ? "Georgia" : "DejaVu Serif");
+        Caption(this,Subtitle,541,77,266,26,10,Palette.Gold);
         Controls.Add(new Ornament { Bounds = new Rectangle(451,118,426,18) });
+        foreach (Control art in Controls) art.MouseDown += DragWindow;
+        MouseDown += delegate(object sender,MouseEventArgs e) {
+            if (e.Y < controls.Top) DragWindow(sender,e);
+        };
 
         controls = new Panel { Bounds = new Rectangle(451,145,426,213) };
         Controls.Add(controls);
@@ -184,7 +214,7 @@ internal sealed class Launcher : Form
         ActionButton(controls,"环境检查",264,125,162,50,Finish.Outline,delegate { Run("Check"); });
 #if GPU
         ActionButton(controls,"管理虚拟机",72,181,130,32,Finish.Link,delegate { Run("Manage"); });
-        ActionButton(controls,"弹出安装盘",224,181,130,32,Finish.Link,delegate { Run("Eject"); });
+        ActionButton(controls,"完成安装并联网",212,181,161,32,Finish.Link,delegate { Run("Eject"); });
 #else
         ActionButton(controls,"Workstation Pro 17.6+  安装指引   ↗",59,181,308,32,Finish.Link,
             delegate { Open("https://knowledge.broadcom.com/external/article/368667/"); });
@@ -210,6 +240,12 @@ internal sealed class Launcher : Form
         Caption(account,"也可将工具目录里的 AppleAccount.command 复制到 Mac，\n在终端运行它打开系统设置。启动器不会接收登录信息。",13,273,440,72,9.5f,Palette.Soft);
         ActionButton(account,"打开工具目录",13,372,251,50,Finish.Launch,delegate { Open(ExportTools()); });
         ActionButton(account,"返回",277,372,162,50,Finish.Outline,delegate { ShowAccount(false); });
+
+        // These stay accessible on both pages, even while a script is running.
+        ActionButton(this,"",810,36,34,34,Finish.Minimize,
+            delegate { WindowState = FormWindowState.Minimized; }).AccessibleName = "最小化";
+        ActionButton(this,"",846,36,34,34,Finish.Close,
+            delegate { Close(); }).AccessibleName = "关闭启动器";
         timer.Interval = 500;
         timer.Tick += delegate { Poll(); };
         ResumeLayout(true);
@@ -336,18 +372,24 @@ internal sealed class Launcher : Form
         if (cover != null) Gilding.Frame(e.Graphics,cover.Right,cover.Top,cover.Height);
     }
 
+    static void FitFonts(Control parent, float ratio)
+    {
+        foreach (Control c in parent.Controls) {
+            if (c is Label || c is Button)
+                c.Font = new Font(c.Font.FontFamily,c.Font.Size*ratio,c.Font.Style);
+            if (c.HasChildren) FitFonts(c,ratio);
+        }
+    }
+
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        if (Windows) {
-            int dark = 1, color = ColorTranslator.ToWin32(Palette.Night);
-            DwmSetWindowAttribute(Handle,20,ref dark,4);
-            DwmSetWindowAttribute(Handle,35,ref color,4);
-        }
         var area = Screen.FromControl(this).WorkingArea;
         if (Height > area.Height || Width > area.Width) {
-            AutoScrollMinSize = ClientSize;
-            Size = new Size(Math.Min(Width,area.Width),Math.Min(Height,area.Height));
+            // Fit the entire window, including the two buttons, without native scroll bars.
+            float ratio = Math.Min((float)area.Width/Width,(float)area.Height/Height);
+            Scale(new SizeF(ratio,ratio));
+            FitFonts(this,ratio);
             CenterToScreen();
         }
     }

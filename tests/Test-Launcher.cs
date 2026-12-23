@@ -68,6 +68,17 @@ class LauncherTest
         } finally { seal.Size = original; }
     }
 
+    static void WaitForWindowState(Form view, FormWindowState state)
+    {
+        var clock = Stopwatch.StartNew();
+        do {
+            Application.DoEvents();
+            if (view.WindowState == state) return;
+            System.Threading.Thread.Sleep(20);
+        } while (clock.ElapsedMilliseconds < 2000);
+        throw new Exception("Window state " + state + " requires a running window manager.");
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -84,10 +95,19 @@ class LauncherTest
             using (var view = (Form)Activator.CreateInstance(type)) {
                 CheckSeal(view);
                 view.Show();
+                Check(view.FormBorderStyle == FormBorderStyle.None && view.Size == view.ClientSize,
+                      "no native title bar or frame");
+                Check(view.ShowInTaskbar && !view.AutoScroll, "taskbar access and no system scrollbars");
+                var buttons = view.Controls.OfType<Button>().ToArray();
+                var minimize = buttons.Single(b => b.AccessibleName == "最小化");
+                var close = buttons.Single(b => b.AccessibleName == "关闭启动器");
+                Check(minimize.Right <= close.Left && view.ClientRectangle.Contains(close.Bounds)
+                    && view.ClientRectangle.Contains(minimize.Bounds), "window buttons fit");
                 Preview(view,file + ".png");
                 var mode = type.GetProperty("ModeIndex");
                 Check((int)mode.GetValue(view,null) == 0,"initial mode");
                 type.GetMethod("ShowAccount").Invoke(view,new object[] { true });
+                Check(close.CanSelect && minimize.CanSelect,"window controls on account page");
                 Preview(view,file + ".account.png");
                 type.GetMethod("ShowAccount").Invoke(view,new object[] { false });
                 Preview(view,file + ".restored.png");
@@ -126,7 +146,13 @@ class LauncherTest
                 foreach (string name in new [] {"AppleAccount.command","Terminal.command","FrameTest.html","README.md","GPU.md"})
                     VerifyFile(Path.Combine(tools,name),name);
                 if (!gpu) VerifyFile(Path.Combine(tools,"Smooth.command"),"Smooth.command");
-                view.Close();
+                minimize.PerformClick();
+                WaitForWindowState(view,FormWindowState.Minimized);
+                view.WindowState = FormWindowState.Normal;
+                WaitForWindowState(view,FormWindowState.Normal);
+                Check(view.Visible && close.CanSelect, "restore window");
+                close.PerformClick();
+                Check(view.IsDisposed,"close button");
             }
         }
         finally { Directory.Delete(root,true); }

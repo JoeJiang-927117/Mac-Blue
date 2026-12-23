@@ -170,7 +170,7 @@ internal sealed class Seal : Control
     }
 }
 
-internal enum Finish { Launch, Outline, Picker, Link }
+internal enum Finish { Launch, Outline, Picker, Link, Minimize, Close }
 
 internal sealed class EngravedButton : Button
 {
@@ -190,9 +190,38 @@ internal sealed class EngravedButton : Button
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = true; Invalidate(); }
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
 
+    void DrawWindowButton(Graphics g)
+    {
+        bool close = Style == Finish.Close;
+        bool highlight = hot || (Focused && ShowFocusCues);
+        g.Clear(Palette.Night);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TranslateTransform(Width/2f,Height/2f);
+        float scale = Math.Min(Width,Height)/34f;
+        g.ScaleTransform(scale,scale);
+        var face = highlight ? (close ? Color.FromArgb(128,45,51) : Palette.Hover) : Palette.Surface;
+        using (var fill = new SolidBrush(pressed ? Palette.Night : face))
+        using (var ring = new LinearGradientBrush(new Rectangle(-14,-14,28,28),Palette.Light,
+                      highlight ? Palette.Gold : Color.FromArgb(154,108,57),70f))
+        using (var edge = new Pen(ring,highlight ? 1.6f : 1f))
+        using (var glyph = new Pen(highlight ? Color.White : Palette.Gold,1.65f)) {
+            g.FillEllipse(fill,-13,-13,26,26);
+            g.DrawEllipse(edge,-13,-13,26,26);
+            glyph.StartCap = glyph.EndCap = LineCap.Round;
+            if (close) {
+                g.DrawLine(glyph,-4,-4,4,4);
+                g.DrawLine(glyph,4,-4,-4,4);
+            } else g.DrawLine(glyph,-5,0,5,0);
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
+        if (Style == Finish.Minimize || Style == Finish.Close) {
+            DrawWindowButton(g);
+            return;
+        }
         bool launch = Style == Finish.Launch, picker = Style == Finish.Picker;
         bool glow = Enabled && hot && !pressed;
         var bounds = new Rectangle(0,0,Width-1,Height-1);

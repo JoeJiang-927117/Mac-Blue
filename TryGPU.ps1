@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $version = '2026-12-22.6f5b0c8'
 $package = "reims-vgpu-$version-windows-x86_64"
 $zipHash = '97acb3bb49e17a51a483af4284364641e787863e3dfd049dc823bae6da77c2a3'
-$vmName = 'mba-tahoe'
+$vmName = 'mba-tahoe-26-4'
 $packageDir = if ($FromLauncher -and $env:MBA_PACKAGE_DIR) { $env:MBA_PACKAGE_DIR } else { $PSScriptRoot }
 
 function Assert-ReimsTools([string]$Directory) {
@@ -92,11 +92,28 @@ function Show-GpuResources([bool]$NewVM) {
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:LOCALAPPDATA))
     $free = [long](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
     Write-Host ('Windows 可用内存 {0:N1} GiB，目标盘可用 {1:N1} GiB。' -f ($free / 1GB), ($drive.AvailableFreeSpace / 1GB))
-    if ($drive.AvailableFreeSpace -lt 5GB -or ($NewVM -and $drive.AvailableFreeSpace -lt 40GB)) {
+    if ($drive.AvailableFreeSpace -lt 5GB -or ($NewVM -and $drive.AvailableFreeSpace -lt 60GB)) {
         throw '目标盘空间过低。新装系统建议至少预留 80 GiB。'
     }
     if ($NewVM -and $drive.AvailableFreeSpace -lt 80GB) { Write-Warning '建议为安装和更新留出 80 GiB 空间。' }
     if ($free -lt 10GB) { Write-Warning '默认虚拟机占用 8 GiB。请关闭其他虚拟机及占用内存较大的应用。' }
+}
+
+function Get-InstallerOptions([string]$Directory) {
+    # Allow a previously prepared raw installer. Never execute a sidecar without explicit consent.
+    foreach ($kind in 'offline-installer','createinstallmedia') {
+        $image = Join-Path $Directory "macOS-Tahoe-26.4-25E246-$kind.img"
+        if (!(Test-Path -LiteralPath $image -PathType Leaf)) { continue }
+        Write-Host "发现本地安装镜像：$image"
+        Write-Warning '文件名不能验证系统版本或来源。仅使用你自己从 Apple 原版 26.4 (25E246) 制作的完整镜像。'
+        if ((Read-Host '确认来源并使用此镜像？输入 y 使用，其他输入取消创建') -ne 'y') {
+            throw '已取消使用本地镜像。移走镜像后可查询 Apple 目录。'
+        }
+        if ((Get-Item -LiteralPath $image).Length -lt 12GB) { throw '完整安装镜像过小，请核对文件是否完整。' }
+        return @('--installer',$image)
+    }
+    # Online recovery installs the newest release. Only the full offline installer pins a point release.
+    return @('--macos','26.4','--offline')
 }
 
 function Start-ReimsVM([string]$Ctl, [string]$Operation) {
@@ -117,18 +134,38 @@ function Start-ReimsVM([string]$Ctl, [string]$Operation) {
     $list = ($json -join ' ') | ConvertFrom-Json
     $vm = $list | Where-Object { $_.name -eq $vmName }
     if ($Operation -eq 'Eject') {
-        if (!$vm) { throw '未找到加速版虚拟机。' }
+        if (!$vm) { throw "未找到 26.4 专用虚拟机 $vmName。" }
+        if ($vm.state -ne 'stopped') { throw '请在 26.4 桌面正常关机后，再完成安装并联网。' }
+        if ((Read-Host '请确认已进入过 26.4 桌面并正常关机。现在弹出安装盘并启用 NAT 联网？[y/N]') -ne 'y') { return }
         & $Ctl eject $vmName
         if ($LASTEXITCODE -ne 0) { throw '未能弹出安装盘。' }
+        & $Ctl set $vmName --network true --ssh-port 0
+        if ($LASTEXITCODE -ne 0) { throw '安装盘已弹出，联网设置未成功。可在关机状态重试「完成安装并联网」。' }
+        Write-Host '已弹出安装盘并启用 NAT。下次启动后在 Mac 终端运行 sw_vers -productVersion 确认版本。'
         return
     }
     $display = @(Get-DisplayOptions $DisplayMode)
     if (!$vm) {
+        if ($list | Where-Object { $_.name -eq 'mba-tahoe' }) {
+            Write-Host '检测到旧版 mba-tahoe。可在「管理虚拟机」中打开它。26.4 使用单独的磁盘。'
+        }
         Show-GpuResources $true
-        Write-Host '将单独创建 macOS Tahoe 虚拟机（4 vCPU、8 GiB、128 GiB 动态盘，向 Apple 下载恢复镜像）。'
+        Write-Host "新建 $vmName（4 vCPU、8 GiB、128 GiB 动态盘）。使用本地完整镜像或向 Apple 查询 26.4（约 18 GB）。"
+        Write-Host '安装期间虚拟机断网。26.4 缺少后续安全更新，不能保证 Apple 账号登录。'
         if ((Read-Host '请确认已关闭其他虚拟机、空间充足且符合 Apple 许可。现在创建并启动？[y/N]') -ne 'y') { return }
-        & $Ctl create $vmName --macos tahoe --graphics reims-vgpu --gpu auto --cpus 4 --memory 8G --disk-size 128G @display --prev-lang 'zh-Hans:252' --ssh-port 0
-        if ($LASTEXITCODE -ne 0) { throw '新虚拟机创建失败。不会覆盖已有磁盘。' }
+        $installer = @(Get-InstallerOptions $packageDir)
+        & $Ctl create $vmName @installer --network false --graphics reims-vgpu --gpu auto --cpus 4 --memory 8G --disk-size 128G @display --prev-lang 'zh-Hans:252' --ssh-port 0
+        if ($LASTEXITCODE -ne 0) { throw '26.4 创建失败。检查主机网络、磁盘空间和 Apple 目录。若版本已下架，可按 GPU.md 使用本地 26.4 镜像。不会自动改装其他版本。' }
+        Write-Host '在恢复环境的磁盘工具中，仅将新建的空白 QEMU 系统盘初始化为 GUID / APFS，命名 Macintosh HD。'
+        if ($installer[0] -eq '--installer' -and $installer[1] -like '*-createinstallmedia.img') {
+            Write-Host '退出磁盘工具，在本地安装界面选择「安装 macOS Tahoe」，选择新建的 Macintosh HD。'
+        } else {
+            Write-Host '退出磁盘工具，在「实用工具 → 终端」中运行以下命令，不要选择在线重新安装：'
+            Write-Host 'sh /Volumes/Installer/install-macos.sh' -ForegroundColor Cyan
+        }
+        if ($installer[0] -eq '--installer') { Write-Host '完成安装并弹出安装盘前不要移动或改写本地镜像。' }
+        Write-Host '进入桌面后正常关机，然后点击「完成安装并联网」。'
+        if ($FromLauncher) { [void](Read-Host '请记下安装命令，按回车开机') }
     } elseif ($vm.state -eq 'running') {
         Write-Host '加速版已在运行。'
         return
@@ -148,7 +185,7 @@ function Start-ReimsVM([string]$Ctl, [string]$Operation) {
 
 function Start-GpuTrial {
     if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw '此入口需要 64 位 x86 Windows。' }
-    Write-Host '独立试用 · reims-vgpu Beta · macOS Tahoe 26.4+。不访问 VMware 的磁盘。'
+    Write-Host '独立试用 · reims-vgpu Beta · macOS Tahoe 26.4 离线安装。不访问 VMware 的磁盘。'
     $root = Join-Path $env:LOCALAPPDATA 'Mac-Blue-Apple\Reims'
     $tools = Join-Path $root $package
     if (!(Test-Path -LiteralPath $tools)) {
@@ -180,7 +217,7 @@ function Start-GpuTrial {
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         Start-GpuTrial
-        if ($FromLauncher -and $Action -eq 'Check') { [void](Read-Host '按回车返回启动器') }
+        if ($FromLauncher -and $Action -in 'Check','Eject') { [void](Read-Host '按回车返回启动器') }
     }
     catch {
         Write-Host "加速版未完成：$($_.Exception.Message)" -ForegroundColor Red

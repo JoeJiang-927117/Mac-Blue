@@ -9,7 +9,9 @@ Windows 11 x64 · Intel。以使用原装 **Terminal**、写代码和运行命�
 | 下载 | 使用说明 |
 | --- | --- |
 | [MacBlue-VMware.exe](downloads/MacBlue-VMware.exe) | 先安装 Workstation Pro 17.6+。点击「环境检查」只检查主机、依赖和已有磁盘。选全屏或窗口，点击「启动 macOS」 |
-| [MacBlue-GPU.exe](downloads/MacBlue-GPU.exe) | 独立的第三方 reims-vgpu Beta。第一次检查需要确认下载组件。须另装 macOS Tahoe 26.4+，详见 [GPU 说明](GPU.md) |
+| [MacBlue-GPU.exe](downloads/MacBlue-GPU.exe) | 使用第三方 reims-vgpu Beta。新建独立的 Tahoe 26.4 离线安装虚拟机，Apple 目录可能已下架该版本，详见 [GPU 说明](GPU.md) |
+
+两个启动器都使用无边框窗口。拖动左侧插画、蓝标或标题移动窗口。右上角的圆形按钮分别用于最小化、关闭。关闭启动器不会关闭已启动的虚拟机，请在 macOS 里正常关机。
 
 两个 EXE 均可单独下载，包含启动逻辑、透明图标、指南和工具文件。VMware、QEMU、图形驱动和 macOS 均需另行安装或在启动过程中下载。首次安装 macOS 仍需在恢复界面操作。程序没有代码签名，Windows 可能提示未知发布者。请从可信来源获取，核对 [SHA-256](downloads/SHA256SUMS)，或审阅源码后自行构建。无需关闭安全软件。
 
@@ -30,13 +32,19 @@ Windows PowerShell 会显示安装提示和报错。请在该窗口回答安装�
 
 能打开设置不意味着 Apple 会接受虚拟机的登录请求。此工具不更改设备身份，不会接收凭据，也无法激活 iCloud、App Store 或 iMessage。若必须使用这些服务，请在受支持的 Mac 上使用 Apple 账号。参阅 [Apple 登录说明](https://support.apple.com/zh-cn/111001)。
 
+## 在 Mac 内检查下载环境
+
+VMware 默认使用 NAT。GPU 版安装 26.4 时会临时断开虚拟机网络，进入桌面并关机后需在 EXE 点「完成安装并联网」，确认后再开机。可用 Safari 从开发者官网下载支持 Intel Mac 的应用。仅支持 Apple 芯片的应用无法运行。
+
+在 macOS 终端进入工具目录后执行 `/bin/bash AppleAccount.command --check`。它显示系统版本、构建号和架构，用 HTTPS 小流量读取 Apple 公开网页。不登录、不提交账号数据、不保留下载文件。结果只反映这两个网址在当时是否能读取，不能验证 App Store、软件包下载或系统账号登录。
+
 ## 其他入口
 
 | 入口 | 用法 |
 | --- | --- |
 | [Start.cmd](Start.cmd) | 使用 [OC4VM 3.0.1](https://github.com/DrDonk/OC4VM/releases/tag/3.0.1) 和 VMware Workstation 启动 Sequoia。首次运行会准备恢复盘，需手动完成联网安装 |
 | [Windowed.cmd](Windowed.cmd) | 使用同一台 VMware 虚拟机，以普通窗口方式启动 |
-| [TryGPU.cmd](TryGPU.cmd) | **独立试用**。使用 QEMU、reims-vgpu 和 Windows 的 Vulkan 显卡驱动，需单独安装 Tahoe 26.4 或更新的兼容版本。先阅读[说明与限制](GPU.md) |
+| [TryGPU.cmd](TryGPU.cmd) | **独立试用**。使用 QEMU、reims-vgpu 和 Windows 的 Vulkan 显卡驱动，首次安装指定 Tahoe 26.4。先阅读[说明与限制](GPU.md) |
 | [FrameTest.html](FrameTest.html) | 在虚拟机内用浏览器打开本地文件，比较不同全屏设置下的动画回调间隔 |
 
 ## VMware 第一次使用
@@ -127,7 +135,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -VMDir
 
 ## 构建与测试
 
-在 Windows 11 x64 上用 Windows PowerShell 进入源码目录，运行 `.\Build.ps1`。使用系统 .NET Framework C# 编译器，生成两个 EXE 和校验清单。运行 `.\Build.ps1 -Test -OutputDirectory .\build` 会另外打开界面、保存预览图、比对内置文件和全部参数组合，不会开机。Linux 测试可由 PowerShell 7 传入 `-MonoCompiler /path/to/mcs.exe`，需要 Mono、WinForms、libgdiplus 与图形显示环境。
+在 Windows 11 x64 上用 Windows PowerShell 进入源码目录，运行 `.\Build.ps1`。使用系统 .NET Framework C# 编译器，生成两个 EXE 和校验清单。运行 `.\Build.ps1 -Test -OutputDirectory .\build` 会另外打开界面、保存预览图，测试最小化、还原、关闭，比对内置文件和全部参数组合，不会开机。Linux 测试可由 PowerShell 7 传入 `-MonoCompiler /path/to/mcs.exe`，需要 Mono、WinForms、libgdiplus 和运行了窗口管理器的图形环境。运行 `bash tests/test-account.sh` 可模拟网页正常、超时和异常响应。
 
 下载后在 EXE 目录运行 `Get-FileHash .\MacBlue-*.exe -Algorithm SHA256`，逐个对照仓库清单。不同编译器构建的二进制文件可能有不同哈希。
 

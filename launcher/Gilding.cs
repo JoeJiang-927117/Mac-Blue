@@ -84,14 +84,14 @@ internal static class Gilding
                 g.FillEllipse(gold,x-1.5f,275,3,3);
                 g.FillEllipse(gold,x-1.5f,334,3,3);
             }
-            g.DrawLine(rule,452,14,452,51);
-            g.DrawLine(rule,468,29,468,66);
-            Spark(g,gold,452,54,6);
-            Spark(g,gold,468,72,9);
-            Spark(g,shadow,445,82,3);
-            Spark(g,gold,462,96,2.5f);
-            g.FillEllipse(gold,449,68,2,2);
-            g.FillEllipse(gold,452,91,2,2);
+            // Pendants under the two window controls.
+            g.DrawLine(rule,419,70,419,80);
+            g.DrawLine(rule,455,70,455,91);
+            Spark(g,gold,419,82,3.5f);
+            Spark(g,gold,455,92,5);
+            Spark(g,shadow,438,93,2.8f);
+            g.FillEllipse(gold,434,77,2,2);
+            g.FillEllipse(gold,424,97,2,2);
         }
         g.Restore(state);
     }

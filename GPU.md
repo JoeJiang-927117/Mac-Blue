@@ -6,18 +6,43 @@
 
 [OC4VM](https://github.com/DrDonk/OC4VM/tree/3.0.1) 明确说明了非 Apple 硬件上 Apple 半虚拟化 GPU 的限制。[QEMU 自带的 Apple 显卡实现](https://github.com/qemu/qemu/blob/master/hw/display/apple-gfx.m) 依赖 macOS 宿主框架。[reims-vgpu](https://github.com/steelbrain/reims-vgpu/tree/2026-12-22.6f5b0c8) 采用了另一条路径，客户机的图形驱动、专用 QEMU 设备和 [metal2vulkan](https://github.com/steelbrain/metal2vulkan) 共同把图形工作送给 Windows 的 Vulkan 驱动。它的 x86-64 驱动要求 macOS 26.4 或更高版本，不能直接装进现有 VMware Sequoia。
 
+## 26.4 的安装来源
+
+此入口为新虚拟机指定 **Tahoe 26.4（25E246）**。只影响首次安装，不会对装好的系统降级或阻止日后升级。旧的 `mba-tahoe` 仍可从「管理虚拟机」打开。26.4 缺少后来的安全更新。这个版本不保证 Apple 账号登录，[Apple 的 iCloud 虚拟化支持](https://developer.apple.com/documentation/virtualization/using-icloud-with-macos-virtual-machines)不覆盖本 Windows 方案。
+
+- 默认通过 reims-ctl 的 `--macos 26.4 --offline --network false` 查询 Apple 目录。主机联网获取约 18 GB 的完整安装包和恢复环境，虚拟机断网以避免安装期间更新。找不到 26.4 会停止。不会转到最新版本的在线恢复安装。
+- [SOFA 历史记录](https://github.com/macadmins/sofa/blob/ef7c949f26b822de2cc052cd4674e13589a74986/v1/macos_data_feed.json)列出的 Apple 产品编号为 `122-10756`，但检查时的[近期目录](https://github.com/macadmins/sofa/blob/main/v1/macos_data_feed.json)已没有 26.4。Apple 是否仍提供文件以实际请求为准。项目不包含 macOS 镜像。
+- 如果此前用 reims-util 制作过 26.4 完整离线镜像，可将 `macOS-Tahoe-26.4-25E246-offline-installer.img` 放在 EXE 旁。若用脚本启动，则放在 TryGPU.ps1 旁。也接受自己从 Apple 26.4 原版安装器通过 [createinstallmedia](https://support.apple.com/zh-cn/101578) 制作的**可引导原始整盘镜像**，名称为 `macOS-Tahoe-26.4-25E246-createinstallmedia.img`。该路径未实机验证。文件名和大小无法验证内容，只在确认来源及版本后输入 y。不要把 PKG、IPSW 或 DMG 直接改名为 IMG。弹盘前保留原文件。
+- 若没有可信镜像且 Apple 目录不提供 26.4，此入口无法完成安装。可继续用原来的虚拟机，无需删盘。
+
+### 只有旧版 Apple 安装包时
+
+[Apple CDN 上的历史 InstallAssistant.pkg 地址](https://swcdn.apple.com/content/downloads/48/33/122-10756-A_YQ9DW48PY4/y7tlsqmgdnno1pkaf137h2l3gmq0t0ywaz/InstallAssistant.pkg)来自上述 SOFA 记录。该链接在本次云端检查中受网络限制，未确认仍能下载。记录大小为 18,245,968,224 字节。若 Apple 已停止提供，切勿从陌生网盘下载预装系统。
+
+若能从 Apple 取得原版包，可在支持的 Mac 上检查签名并提取安装器。以下备用路径需要 macOS，Windows 无法直接用 PKG 引导。
+
+1. 在 Mac 上用 `pkgutil --check-signature` 检查包，仅在确认是受信任的 Apple 软件更新签名且版本无误后打开。安装包会把安装器放进「应用程序」。如有同名应用，请先核对版本，避免覆盖。
+2. 用磁盘工具新建一个 **32 GB 的空白读写磁盘映像**，选 GUID 分区图、Mac OS 扩展（日志式），卷名取一个唯一名称。保存在空间充足的位置。按 [Apple 创建可引导安装器的步骤](https://support.apple.com/zh-cn/101578) 使用 Tahoe 的 createinstallmedia。它会抹掉目标卷，请只指定刚创建的空白映像卷。若无法确认目标或工具拒绝映像，立即停止。
+3. 弹出完成的安装映像，用磁盘工具的「转换」将整个映像导出为 DVD/CD 主映像（UDTO）。将输出的原始 CDR 整盘文件命名为 `macOS-Tahoe-26.4-25E246-createinstallmedia.img`，复制到 EXE 旁。保留原始文件，直到虚拟机验证安装成功。
+
 ## 启动步骤
 
 1. 退出其他虚拟机。Windows 11 x64 需要启用 BIOS 虚拟化、安装显卡厂商提供的 Vulkan 驱动，并启用 **Windows Hypervisor Platform**。可按 `Win + R` 运行 `optionalfeatures` 检查这项功能。启用后需要重启，也可能改变原 VMware 使用的虚拟化后端和性能。脚本不修改 Windows 功能或安全设置。
-2. 双击 **TryGPU.cmd**。第一次确认后，脚本获取[指定版本](https://github.com/steelbrain/reims-vgpu/releases/tag/2026-12-22.6f5b0c8)的 Windows x86-64 预编译包，按上游 SHA-256 校验后解压。约需下载 358 MiB，解压后约 1.6 GiB。也可手动下载该版本的 `reims-vgpu-2026-12-22.6f5b0c8-windows-x86_64.zip` 放到启动器旁。上游首选支持方式是源码构建，本脚本为方便本机试用选择了预编译包。
+2. 双击 **MacBlue-GPU.exe** 或 **TryGPU.cmd**。第一次确认后，脚本获取[指定版本](https://github.com/steelbrain/reims-vgpu/releases/tag/2026-12-22.6f5b0c8)的 Windows x86-64 预编译包，按上游 SHA-256 校验后解压。约需下载 358 MiB，解压后约 1.6 GiB。也可手动下载该版本的 `reims-vgpu-2026-12-22.6f5b0c8-windows-x86_64.zip` 放到启动器旁。上游首选支持方式是源码构建，本脚本为方便本机试用选择了预编译包。
 3. 查看 `doctor` 和 `gpus` 结果。预编译包没有源码更新记录，因此允许特定的 `FAIL checkout: no install record` 提示。其他检测失败会停止。检测通过只说明发现了所需组件。截图里的 8 GB 显存无法确定显卡型号和驱动兼容性。
-4. 再次确认后，脚本准备 **mba-tahoe**，使用 4 vCPU、8 GiB 内存、128 GiB 动态虚拟盘、自动选择 GPU、无边框全屏及自动刷新率。恢复镜像约 1 GB，后续系统安装还会继续下载。程序和独立数据分别保存在 `%LOCALAPPDATA%\Mac-Blue-Apple\Reims` 下的版本目录、`config` 和 `data`。请为安装和更新留足空间。试用入口不会导入、转换或修改原 VMware 磁盘。
-5. 在**新虚拟机的 macOS 恢复界面**打开磁盘工具，选择「显示所有设备」，核对空白的 QEMU HARDDISK Media（约 137 GB），仅将这块新虚拟盘初始化为 GUID 分区图、APFS，命名 Macintosh HD。若看到已有数据或无法确定目标，请停止操作。关闭磁盘工具并安装 Tahoe。不要在 Windows 磁盘管理中执行这些操作。
-6. 安装完成后正常关机。在脚本目录运行下方的 `Eject` 命令弹出安装盘，下次双击 **TryGPU.cmd** 即可启动已有系统。按 **Ctrl + Alt + Win** 把快捷键交还 Windows。关机请用 macOS 菜单，关闭窗口并选择 Turn Off 会强制断电。
+4. 确认后，脚本新建 **mba-tahoe-26-4**，使用 4 vCPU、8 GiB 内存、128 GiB 动态盘、自动选择 GPU、全屏和自动刷新率。文件在 `%LOCALAPPDATA%\Mac-Blue-Apple\Reims` 下。建议至少预留 80 GiB 空间。
+5. 在**新虚拟机的 macOS 恢复界面**打开磁盘工具，选择「显示所有设备」，核对空白的 QEMU HARDDISK Media（约 137 GB），仅将这块新虚拟盘初始化为 GUID 分区图、APFS，命名 Macintosh HD。若看到已有数据或无法确认目标，请停止。不要在 Windows 磁盘管理中操作。
+6. 关闭磁盘工具。如果使用 reims-util 制作的离线盘，在「实用工具 → 终端」运行下面的命令。如果使用自己制作的 createinstallmedia 整盘镜像，选择本地安装 macOS Tahoe。两种方式都不要选择在线恢复。
+
+```sh
+sh /Volumes/Installer/install-macos.sh
+```
+
+7. 进入桌面后在终端运行 `sw_vers`，确认 ProductVersion 为 26.4、BuildVersion 为 25E246。在 macOS 中正常关机，然后在启动器点「完成安装并联网」，输入 y 确认弹出安装盘并恢复 NAT，不开放 SSH 端口。再次启动后可从 Safari 下载支持 Intel 的软件。若弹盘成功但联网设置失败，关机状态下可重试。**Ctrl + Alt + Win** 把快捷键交还 Windows。不要用 Turn Off 强制断电。
 
 ## 管理和画质
 
-在 **MacBlue-GPU.exe** 中点击「环境检查」可验证组件。安装完成并正常关机后点「弹出安装盘」。点击「管理」进入上游管理界面。新建时应用所选模式，已有虚拟机仅在关机时接受显示修改。若已运行，请先在 macOS 中正常关机。选择「保留已有设置」会沿用最近保存的配置。
+在 **MacBlue-GPU.exe** 中点「环境检查」验证组件，点「管理虚拟机」进入上游管理界面。新建时应用所选模式，已有虚拟机仅在关机时接受显示修改。「保留已有设置」沿用最近保存的配置。
 
 | 图形界面选项 | PowerShell 的 `-DisplayMode` | 行为 |
 | --- | --- | --- |
@@ -35,7 +60,7 @@
 # 只检测设备，不创建虚拟机
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\TryGPU.ps1 -Action Check
 
-# 安装完成后弹出恢复盘
+# 首次进入桌面并正常关机后弹出安装盘，启用 NAT
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\TryGPU.ps1 -Action Eject
 
 # 打开上游管理界面，可选 GPU、刷新率、声音、分辨率或管理快照
