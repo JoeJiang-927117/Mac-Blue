@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mac Blue Apple")]
 [assembly: AssemblyDescription("Windows launcher for Mac-Blue-Apple")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 internal sealed class Launcher : Form
 {
@@ -162,7 +162,7 @@ internal sealed class Launcher : Form
         };
         Controls.Add(cover);
         DoubleBuffered = true;
-        Controls.Add(new Seal { Bounds = new Rectangle(451,34,70,70), Logo = Artwork("Blue.png") });
+        Controls.Add(new Seal(Artwork("Blue.png")) { Bounds = new Rectangle(451,34,70,70) });
         Caption(this,"Mac Blue Apple",541,27,299,52,26,Palette.Light,false,Windows ? "Georgia" : "DejaVu Serif");
         Caption(this,Subtitle,546,77,298,26,10,Palette.Gold);
         Controls.Add(new Ornament { Bounds = new Rectangle(451,118,426,18) });

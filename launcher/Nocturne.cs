@@ -42,24 +42,130 @@ internal sealed class Ornament : Control
 
 internal sealed class Seal : Control
 {
-    public Bitmap Logo;
+    readonly Bitmap logo;
+    readonly RectangleF logoBounds;
+    Bitmap rendered;
+
+    public Seal(Bitmap logo)
+    {
+        this.logo = logo;
+        logoBounds = CenteredBounds(logo);
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+    }
+
+    // Center the visible emblem (including its leaf), ignoring transparent padding.
+    static RectangleF CenteredBounds(Bitmap image)
+    {
+        int left = image.Width, top = image.Height, right = 0, bottom = 0;
+        for (int y=0; y<image.Height; y++) {
+            for (int x=0; x<image.Width; x++) {
+                if (image.GetPixel(x,y).A < 128) continue;
+                left = Math.Min(left,x);
+                right = Math.Max(right,x+1);
+                top = Math.Min(top,y);
+                bottom = Math.Max(bottom,y+1);
+            }
+        }
+        if (right <= left) throw new ArgumentException("Logo contains no visible pixels.");
+        float scale = 43f/Math.Max(right-left,bottom-top);
+        return new RectangleF(35f-(left+right)*scale/2,35f-(top+bottom)*scale/2,
+                              image.Width*scale,image.Height*scale);
+    }
+
+    // Opposing reflections on the polished outer lip and the inner bevel.
+    static LinearGradientBrush Metal(float angle)
+    {
+        var brush = new LinearGradientBrush(new RectangleF(0,0,70,70),Color.White,Color.Black,angle);
+        brush.InterpolationColors = new ColorBlend {
+            Positions = new [] { 0f, .17f, .26f, .34f, .47f, .57f, .68f, .76f, .88f, 1f },
+            Colors = new [] {
+                Color.FromArgb(100,62,30), Color.FromArgb(241,195,119), Color.FromArgb(255,251,218),
+                Color.FromArgb(221,167,87), Color.FromArgb(119,75,36), Color.FromArgb(244,201,132),
+                Color.FromArgb(255,242,200), Color.FromArgb(211,152,77), Color.FromArgb(93,54,26),
+                Color.FromArgb(235,187,114)
+            }
+        };
+        return brush;
+    }
+
+    static void Disc(Graphics g, Brush brush, float inset)
+    {
+        g.FillEllipse(brush,inset,inset,70-2*inset,70-2*inset);
+    }
+
+    void PaintSeal(Graphics g, int size)
+    {
+        g.Clear(Palette.Night);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.ScaleTransform(size/70f,size/70f);
+        using (var lip = Metal(128))
+        using (var band = Metal(43))
+        using (var bevel = Metal(308))
+        using (var inset = new SolidBrush(Color.FromArgb(82,49,24)))
+        using (var ivory = new LinearGradientBrush(new RectangleF(7,7,56,56),
+                Color.FromArgb(255,252,232),Color.FromArgb(241,207,156),58f)) {
+            Disc(g,lip,0.8f);
+            Disc(g,bevel,1.55f);
+            Disc(g,inset,2.35f);
+            Disc(g,band,2.85f);
+
+            // Fine paired cuts catch light on only one edge of each groove.
+            var state = g.Save();
+            g.TranslateTransform(35,35);
+            using (var shade = new Pen(Color.FromArgb(106,77,38,14),.36f))
+            using (var light = new Pen(Color.FromArgb(156,255,253,218),.34f)) {
+                for (int i=0; i<72; ++i) {
+                    g.DrawLine(shade,-.52f,-31.98f,.46f,-29.85f);
+                    g.DrawLine(light,-.15f,-31.98f,.83f,-29.85f);
+                    g.RotateTransform(5);
+                }
+            }
+            g.Restore(state);
+            Disc(g,inset,5.25f);
+            Disc(g,lip,5.75f);
+            Disc(g,bevel,6.42f);
+            Disc(g,inset,7.2f);
+            Disc(g,ivory,7.8f);
+            g.DrawImage(logo,logoBounds);
+        }
+    }
+
+    Bitmap Render(int size)
+    {
+        // Resolve the logo and all concentric edges together on the final pixel grid.
+        int samples = Math.Max(2,Math.Min(8,560/size));
+        using (var high = new Bitmap(size*samples,size*samples)) {
+            using (var g = Graphics.FromImage(high)) PaintSeal(g,high.Width);
+            var result = new Bitmap(size,size);
+            using (var g = Graphics.FromImage(result)) {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(high,new Rectangle(0,0,size,size),0,0,high.Width,high.Height,GraphicsUnit.Pixel);
+            }
+            return result;
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.ScaleTransform(Width/70f,Height/70f);
-        using (var ring = new Pen(Palette.Gold))
-        using (var fill = new LinearGradientBrush(new Rectangle(0,0,70,70),Color.Ivory,Palette.Gold,60f)) {
-            g.DrawEllipse(ring,1,1,67,67);
-            g.FillEllipse(fill,5,5,59,59);
-            g.DrawImage(Logo,4,3,61,61);
+        int side = Math.Min(ClientSize.Width,ClientSize.Height);
+        if (side <= 0) return;
+        if (rendered == null || rendered.Width != side) {
+            if (rendered != null) rendered.Dispose();
+            rendered = Render(side);
         }
+        e.Graphics.DrawImageUnscaled(rendered,(Width-side)/2,(Height-side)/2);
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && Logo != null) Logo.Dispose();
+        if (disposing) {
+            if (rendered != null) rendered.Dispose();
+            logo.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

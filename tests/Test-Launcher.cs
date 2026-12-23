@@ -32,6 +32,42 @@ class LauncherTest
         }
     }
 
+    static void CheckSeal(Form view)
+    {
+        var seal = view.Controls.Cast<Control>().Single(c => c.GetType().Name == "Seal");
+        Size original = seal.Size;
+        try {
+            foreach (int side in new [] { 70, 88, 105, 140, 280, 70 }) {
+                seal.Size = new Size(side,side);
+                using (var image = new Bitmap(side,side)) {
+                    seal.DrawToBitmap(image,seal.ClientRectangle);
+                    int mid = side/2, edge = (int)(side*.055);
+                    Color blue = image.GetPixel(mid,mid);
+                    Check(blue.B > blue.R + 80, "blue emblem at " + side);
+                    Check(image.GetPixel(0,0).ToArgb() == view.BackColor.ToArgb(), "seal background");
+                    int left=side, right=0, top=side, bottom=0;
+                    for (int y=0; y<side; y++) {
+                        for (int x=0; x<side; x++) {
+                            var c = image.GetPixel(x,y);
+                            if (c.B - c.R < 90) continue;
+                            left = Math.Min(left,x);
+                            right = Math.Max(right,x+1);
+                            top = Math.Min(top,y);
+                            bottom = Math.Max(bottom,y+1);
+                        }
+                    }
+                    Check(Math.Abs(left + right - side) <= 1 && Math.Abs(top + bottom - side) <= 1,
+                        "off-center emblem at " + side + " px: " + left + "," + (side-right) +
+                        " / " + top + "," + (side-bottom));
+                    foreach (int p in new [] { edge, side-1-edge }) {
+                        foreach (Color gold in new [] { image.GetPixel(mid,p), image.GetPixel(p,mid) })
+                            Check(gold.R > gold.B, "metal rim at " + side);
+                    }
+                }
+            }
+        } finally { seal.Size = original; }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -46,6 +82,7 @@ class LauncherTest
         Application.SetCompatibleTextRenderingDefault(false);
         try {
             using (var view = (Form)Activator.CreateInstance(type)) {
+                CheckSeal(view);
                 view.Show();
                 Preview(view,file + ".png");
                 var mode = type.GetProperty("ModeIndex");
