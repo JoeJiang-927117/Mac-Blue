@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 216" width="1080" height="216" role="img" aria-labelledby="title">
+  <title id="title">Mac Blue Apple · Windows 11 · Intel x64</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#090f20"/>
+      <stop offset=".65" stop-color="#172850"/>
+      <stop offset="1" stop-color="#485b99"/>
+    </linearGradient>
+    <radialGradient id="ink">
+      <stop offset=".3" stop-color="#0d152b"/>
+      <stop offset="1" stop-color="#0d152b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x2=".9" y2=".35">
+      <stop stop-color="#b38349"/>
+      <stop offset=".35" stop-color="#ffe2a6"/>
+      <stop offset=".63" stop-color="#c29356"/>
+      <stop offset="1" stop-color="#f4cd8a"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff9ec"/>
+      <stop offset="1" stop-color="#f7d69b"/>
+    </linearGradient>
+    <path id="star" fill="#fbd994" d="M0-10 1.7-2 8 0 1.7 2 0 10-1.7 2-8 0-1.7-2Z"/>
+    <path id="leaf" d="M0 0Q4-10 19-4Q14 5 0 0"/>
+    <g id="sprig" fill="url(#gold)">
+      <path fill="none" stroke="#ebb96d" stroke-width="1.5" d="M0 0C25-10 63 15 77 0C86-10 64-15 65-3Q66 1 70-1M15-2Q36-18 54-10"/>
+      <use xlink:href="#leaf" transform="translate(8 -2) rotate(-32)"/>
+      <use xlink:href="#leaf" transform="translate(17 0) rotate(37)"/>
+      <use xlink:href="#leaf" transform="translate(32 -9) rotate(-9) scale(.84)"/>
+      <use xlink:href="#leaf" transform="translate(32 -6) rotate(22) scale(.9)" fill="#829ce1"/>
+      <use xlink:href="#leaf" transform="translate(39 4) rotate(32) scale(.76)"/>
+      <circle cx="70" cy="-1" r="2" fill="#ffe1a2"/>
+    </g>
+    <g id="corner">
+      <use xlink:href="#sprig" transform="translate(18 20) rotate(7) scale(1.04)"/>
+      <use xlink:href="#sprig" transform="translate(20 18) rotate(83) scale(.83 -1)"/>
+      <use xlink:href="#leaf" fill="#91a7de" transform="translate(21 21) rotate(55) scale(1.15)"/>
+      <use xlink:href="#star" transform="translate(12 12) scale(.86)"/>
+    </g>
+    <g id="skyline" fill="#293e73">
+      <path d="M0 200V145L10 129 21 141V118L31 103 41 119V144L62 120 82 135 95 130 105 141 121 118 136 128V103L144 74 151 103V135L165 124 176 135V111L182 101 189 111V135L210 122 231 142 242 135 258 147 268 130 277 145 297 135 321 157 335 154 351 170 432 166 465 200Z"/>
+      <path fill="#192951" d="M0 200V140L16 132 33 151 44 140 51 150 71 125 95 140 109 119 123 132 132 124 144 138 160 128 175 145 207 133 214 124 224 140 244 147V128L251 111 259 128V151L274 143 290 157 301 147 321 166 332 159 366 180H472V200Z"/>
+    </g>
+    <g id="tower" fill="#101b36" stroke="#eabe73" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M-15 0V-72L-18-78H-12L-10-96-8-78H8L10-96 12-78H18L15-72V0"/>
+      <path d="M-9-78 0-141 9-78ZM0-78V-141M-13-72H13M-15-43H15M-15-39H15"/>
+      <path fill="#ffdc90" stroke="none" d="M-9-48V-62L-6-67-3-62V-48ZM3-48V-62L6-67 9-62V-48ZM-8-14V-26L0-35 8-26V-14Z"/>
+      <use xlink:href="#star" stroke="none" transform="translate(0 -139) scale(.62)"/>
+    </g>
+    <g id="houses" stroke="#b49162" fill="#101a31" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M0 0V-25L13-39 27-25 38-41 57-26V-36L71-48 87-36V-22L102-34 116-25 126-42 141-26V0"/>
+      <path d="M27 0V-25M57 0V-26M87 0V-22M116 0V-25M1-23H26M60-32H85"/>
+      <path stroke="#ffcc73" stroke-width="3" stroke-dasharray="4 5" d="M6-15H23M8-8H20M32-21H52M32-14H52M61-26H82M61-19H82M91-17H112M121-22H139M121-14H139"/>
+    </g>
+    <g id="stars">
+      <use xlink:href="#star" transform="translate(69 81) scale(.55)"/>
+      <use xlink:href="#star" transform="translate(209 46) scale(.68)"/>
+      <use xlink:href="#star" transform="translate(263 92) scale(.39)"/>
+      <use xlink:href="#star" transform="translate(345 53) scale(.35)"/>
+      <path stroke="#f1d5a4" stroke-width="2.3" stroke-linecap="round" d="M102 43h.1M38 96h.1M76 109h.1M139 32h.1M198 80h.1M244 64h.1M287 31h.1M304 117h.1M230 102h.1M362 150h.1M305 78h.1M382 44h.1M452 27h.1"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="216" rx="15" fill="url(#sky)"/>
+  <circle cx="909" cy="84" r="54" fill="#8198dc" opacity=".15"/>
+  <circle cx="909" cy="84" r="44" fill="#fce4af"/>
+  <path fill="#586ca2" d="M808 98Q854 99 872 85T926 85Q899 81 886 93T808 98M909 67Q941 68 957 56T1010 60Q984 54 964 66T909 67"/>
+  <use xlink:href="#stars"/>
+  <use xlink:href="#stars" transform="translate(1080 0) scale(-1 1)"/>
+  <use xlink:href="#skyline"/>
+  <use xlink:href="#skyline" transform="translate(1080 0) scale(-1 1)"/>
+  <ellipse cx="540" cy="130" rx="365" ry="228" fill="url(#ink)"/>
+  <g fill="#101a31" stroke="#eabe73" stroke-width="1.5">
+    <path d="M117 182V122L152 78 188 122V182Z"/>
+    <path d="M126 119L152 88 179 119M141 181V162Q141 151 152 145Q163 151 163 162V181"/>
+    <circle cx="152" cy="125" r="14" fill="#ffd995"/>
+    <circle cx="152" cy="125" r="10" stroke="#453454"/>
+    <path stroke="#5c4145" d="M152 112V138M139 125H165M143 116L161 134M161 116L143 134"/>
+  </g>
+  <use xlink:href="#tower" transform="translate(118 181)"/>
+  <use xlink:href="#tower" transform="translate(186 181) scale(.92)"/>
+  <use xlink:href="#tower" transform="translate(850 177) scale(.68)"/>
+  <use xlink:href="#tower" transform="translate(956 174) scale(.91)"/>
+  <use xlink:href="#tower" transform="translate(995 183) scale(.55)"/>
+  <use xlink:href="#houses" transform="translate(0 180) scale(.78)"/>
+  <use xlink:href="#houses" transform="translate(188 184) scale(.84)"/>
+  <use xlink:href="#houses" transform="translate(946 183) scale(-.87 .98)"/>
+  <use xlink:href="#houses" transform="translate(1080 183) scale(-.94 .75)"/>
+  <path fill="#0a1225" d="M0 175Q250 191 332 181T672 181Q850 190 1080 175V201Q1080 216 1065 216H15Q0 216 0 201Z"/>
+  <g fill="none" stroke="url(#gold)">
+    <rect x="12" y="12" width="1056" height="192" rx="2"/>
+    <path d="M29 195H306M774 195H1051M415 45H523M557 45H665"/>
+  </g>
+  <use xlink:href="#corner"/>
+  <use xlink:href="#corner" transform="translate(1080 0) scale(-1 1)"/>
+  <use xlink:href="#star" transform="translate(540 45) scale(1.3)"/>
+  <use xlink:href="#star" transform="translate(306 195) scale(.6)"/>
+  <use xlink:href="#star" transform="translate(774 195) scale(.6)"/>
+  <g text-anchor="middle">
+    <text x="540" y="120" fill="url(#paper)" font-family="Georgia, 'Times New Roman', serif" font-size="74" letter-spacing="-1">Mac Blue Apple</text>
+    <text x="542" y="163" fill="#edcb94" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="4">WINDOWS 11  ·  INTEL x64</text>
+  </g>
+</svg>
