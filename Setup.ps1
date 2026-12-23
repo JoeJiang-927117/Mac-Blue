@@ -21,7 +21,47 @@ function Test-Computer {
     if (!$pc.HypervisorPresent -and $cpu.VirtualizationFirmwareEnabled -eq $false) {
         throw '请在 BIOS 中启用 Intel Virtualization Technology（VT-x），重启后再试。'
     }
-    if ($pc.TotalPhysicalMemory -lt 12GB) { Write-Warning '虚拟机将使用 8 GB，请确认 Windows 有足够可用内存。' }
+}
+
+function Show-ResourceStatus([string]$Target, [long]$GuestMB, [bool]$NewVM) {
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Target))
+    $free = [long](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
+    Write-Host ('Windows 可用内存 {0:N1} GiB，虚拟机分配 {1:N1} GiB，目标盘可用 {2:N1} GiB。' -f ($free / 1GB), ($GuestMB / 1024), ($drive.AvailableFreeSpace / 1GB))
+    if ($free -lt ($GuestMB * 1MB + 2GB)) {
+        Write-Warning '开机后 Windows 可能频繁换页。建议先关闭占用内存较多的程序，给 Windows 额外留出约 2 GiB 可用内存。'
+    }
+    if ($NewVM -and $drive.AvailableFreeSpace -lt 80GB) {
+        Write-Warning '建议目标盘至少留出 80 GiB 用于安装和后续更新。'
+    } elseif (!$NewVM -and $drive.AvailableFreeSpace -lt 20GB) {
+        Write-Warning '宿主磁盘空间偏少。虚拟磁盘和快照会继续增长，请先清理空间再开机。'
+    }
+}
+
+function Get-ExistingVMSettings([string]$Path) {
+    $dir = [IO.Path]::GetDirectoryName($Path)
+    $settings = @{}
+    foreach ($line in [IO.File]::ReadLines($Path)) {
+        if ($line -match '^\s*([\w.:]+)\s*=\s*("[^"]*"|[^\s#]+)\s*(?:#.*)?$') {
+            $settings[$Matches[1]] = $Matches[2].Trim('"')
+        }
+    }
+    # 读取实际挂载的盘名，兼容快照和安装后移除恢复盘的情况。
+    foreach ($slot in 'sata0:0', 'usb_xhci:0', 'sata0:2') {
+        if ($slot -eq 'sata0:2' -and $settings["$slot.present"] -ne 'TRUE') { continue }
+        $file = $settings["$slot.fileName"]
+        if (!$file -or $settings["$slot.present"] -ne 'TRUE') {
+            throw "未找到 $slot 的磁盘配置。请用 VMware 核对虚拟机，脚本不会重建或覆盖它。"
+        }
+        $disk = [IO.Path]::Combine($dir, $file)
+        if (![IO.File]::Exists($disk) -or [IO.FileInfo]::new($disk).Length -eq 0) {
+            throw "虚拟磁盘文件缺失或为空：$disk 。请核对路径或恢复备份。"
+        }
+    }
+    $bootImage = [IO.FileInfo]::new((Join-Path $dir 'opencore.iso'))
+    if ($settings['usb_xhci:0.fileName'] -eq 'opencore.vmdk' -and (!$bootImage.Exists -or $bootImage.Length -eq 0)) {
+        throw '引导盘 opencore.iso 缺失或为空，请从该虚拟机的备份恢复。'
+    }
+    return $settings
 }
 
 function Find-VMware {
@@ -116,13 +156,18 @@ function New-RecoveryDisk([string]$Stage, [string]$QemuImg) {
         if ($info.format -ne 'vmdk' -or $info.'virtual-size' -lt 100MB -or !(Test-Path -LiteralPath $disk -PathType Leaf)) {
             throw '恢复盘格式或容量异常。'
         }
+        Write-Host '正在比对恢复盘与原镜像的内容。'
+        & $QemuImg compare -f dmg -F vmdk sequoia.dmg $disk
+        if ($LASTEXITCODE -ne 0) { throw "恢复盘内容比对失败（$LASTEXITCODE），已停止创建虚拟机。" }
     } finally { Pop-Location }
 }
 
 function Set-VMConfiguration([string]$Path) {
     $lines = [IO.File]::ReadAllLines($Path)
     if ($lines -match '^\s*sata0:2\.') { throw '模板的 SATA 0:2 已被占用。' }
-    # 模板已有 4 个 vCPU、8 GB 内存和 NAT。保留 VMware 默认的侧信道缓解设置。
+    # 采用 OC4VM 建议的双处理器、每个两核心。保持总量 4 vCPU 和 8 GiB 内存。
+    $lines = $lines -replace '^cpuid\.coresPerSocket\s*=.*$', 'cpuid.coresPerSocket = "2"'
+    # 保留 VMware 默认的侧信道缓解设置。
     $lines = $lines -notmatch '^\s*ulm\.disableMitigations\s*='
     $lines = $lines -replace '^displayName\s*=.*$', 'displayName = "Mac-Blue-Apple - Sequoia"'
     $lines += @(
@@ -153,6 +198,7 @@ function New-MacVM([string]$Target, [string]$QemuImg, [string]$Archive) {
         Expand-IntelTemplate $Archive $stage
         New-RecoveryDisk $stage $QemuImg
         Set-VMConfiguration (Join-Path $vm 'macos.vmx')
+        [void](Get-ExistingVMSettings (Join-Path $vm 'macos.vmx'))
         # 同卷移动，只有全部成功才发布目录。即使两次启动竞争也不覆盖目标。
         [IO.Directory]::Move($vm, $Target)
     } finally {
@@ -170,15 +216,21 @@ function Start-MacSetup {
     $vmx = Join-Path $target 'macos.vmx'
     if (Test-Path -LiteralPath $target) {
         if (!(Test-Path -LiteralPath $vmx -PathType Leaf)) { throw "目标目录已存在，未修改任何文件。请选择新的 -VMDirectory：$target" }
+        if (Test-Path -LiteralPath "$vmx.lck") {
+            Write-Warning 'VMware 已锁定该虚拟机。请切换到 VMware 查看运行状态，切勿手动删除锁文件。'
+            return
+        }
+        $settings = Get-ExistingVMSettings $vmx
+        Show-ResourceStatus $target $settings['memsize'] $false
         Write-Host '已有虚拟机，跳过下载和配置，不覆盖现有文件。'
     } else {
-        $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($target))
-        if ($drive.AvailableFreeSpace -lt 80GB) { Write-Warning '建议目标盘至少留出 80 GB 用于安装和后续更新。' }
+        Show-ResourceStatus $target 8192 $true
         $qemuImg = Get-QemuImg
         New-MacVM $target $qemuImg (Join-Path $PSScriptRoot $archiveName)
         Write-Host '首次开机后，请在恢复界面选择“重新安装 macOS Sequoia”，目标选择 Macintosh HD。'
     }
     Write-Host "虚拟机文件：$vmx"
+    Write-Host '进入 macOS 桌面后，请安装 VMware Tools 并在虚拟机内运行 Smooth.command，详见 README.md。'
     if (!$NoLaunch) {
         Start-Process -FilePath $vmware -ArgumentList ('"{0}"' -f $vmx)
         Write-Host '已请求 VMware 打开配置。请在 VMware 中点击“开启此虚拟机”。'

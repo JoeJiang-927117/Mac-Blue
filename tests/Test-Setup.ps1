@@ -46,6 +46,11 @@ function Invoke-TestQemu {
             if ($mode -eq 'small') { '{"format":"vmdk","virtual-size":1}' }
             else { '{"format":"vmdk","virtual-size":2147483648}' }
         }
+        'compare' {
+            Assert-True (($args[1..5] -join ' ') -ceq '-f dmg -F vmdk sequoia.dmg') '比对参数错误'
+            Assert-True (Test-Path -LiteralPath $args[6]) '恢复盘没有参与比对'
+            if ($mode -eq 'mismatch') { $global:LASTEXITCODE = 1 }
+        }
         default { throw "未知命令：$args" }
     }
 }
@@ -63,6 +68,8 @@ try {
     Assert-Fails { New-MacVM $targetPath 'Invoke-TestQemu' $zipPath } 'QEMU 转换失败'
     $mode = 'small'
     Assert-Fails { New-MacVM $targetPath 'Invoke-TestQemu' $zipPath } '恢复盘格式或容量异常'
+    $mode = 'mismatch'
+    Assert-Fails { New-MacVM $targetPath 'Invoke-TestQemu' $zipPath } '恢复盘内容比对失败'
     Assert-True (!(Test-Path -LiteralPath $targetPath)) '失败后不应存在目标目录'
     Assert-True (@(Get-ChildItem -LiteralPath $root -Force -Directory).Count -eq 0) '遗留临时目录'
     Write-Host 'PASS  转换失败或恢复盘异常时不发布虚拟机，清理临时目录'
@@ -72,7 +79,7 @@ try {
     $config = Join-Path $targetPath 'macos.vmx'
     $lines = [IO.File]::ReadAllLines($config)
     foreach ($line in @(
-        'numvcpus = "4"', 'memsize = "8192"', 'ethernet0.connectionType = "nat"',
+        'numvcpus = "4"', 'cpuid.coresPerSocket = "2"', 'memsize = "8192"', 'ethernet0.connectionType = "nat"',
         'sata0:0.fileName = "macos.vmdk"', 'sata0:1.deviceType = "cdrom-raw"',
         'usb_xhci:0.fileName = "opencore.vmdk"', 'sata0:2.present = "TRUE"',
         'sata0:2.fileName = "sequoia.vmdk"'
@@ -88,16 +95,40 @@ try {
 
     function Test-Computer {}
     function Find-VMware { 'vmware.exe' }
+    function Get-CimInstance { @{ FreePhysicalMemory = 9GB / 1KB } }
     function Get-QemuImg { throw '重复运行不应安装 QEMU' }
     $VMDirectory = $targetPath
     Add-Content -LiteralPath $config -Value '# user edit'
     $before = (Get-FileHash -LiteralPath $config).Hash
-    Start-MacSetup
+    $messages = Start-MacSetup 3>&1
+    Assert-True ("$messages" -match '换页') '未提示主机可用内存偏少'
+    [void][IO.Directory]::CreateDirectory("$config.lck")
+    $messages = Start-MacSetup 3>&1
+    Assert-True ("$messages" -match '锁定') '未处理 VMware 锁'
+    [IO.Directory]::Delete("$config.lck")
     Assert-Fails { New-MacVM $targetPath 'Invoke-TestQemu' $zipPath } '拒绝覆盖'
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $before) '已有配置被改写'
     $VMDirectory = $root
     Assert-Fails { Start-MacSetup } '目标目录已存在'
     Write-Host 'PASS  重复运行保留用户修改，拒绝覆盖其他目录'
+
+    $recovery = Join-Path $targetPath 'sequoia.vmdk'
+    [IO.File]::Delete($recovery)
+    Assert-Fails { Get-ExistingVMSettings $config } 'sequoia.vmdk'
+    $withoutRecovery = $lines -notmatch '^sata0:2\.'
+    [IO.File]::WriteAllLines($config, $withoutRecovery)
+    $existing = Get-ExistingVMSettings $config
+    Assert-True ($existing['memsize'] -eq 8192) '移除恢复盘后应可正常启动'
+    $snapshot = 'macos #1-000001.vmdk'
+    $withSnapshot = $withoutRecovery -replace '"macos.vmdk"', ('"' + $snapshot + '"')
+    [IO.File]::WriteAllLines($config, $withSnapshot)
+    Assert-Fails { Get-ExistingVMSettings $config } '000001.vmdk'
+    Set-Content -LiteralPath (Join-Path $targetPath $snapshot) -Value 'mock-snapshot'
+    $existing = Get-ExistingVMSettings $config
+    Assert-True ($existing['sata0:0.fileName'] -eq $snapshot) '快照路径读取失败'
+    [IO.File]::Delete((Join-Path $targetPath 'opencore.iso'))
+    Assert-Fails { Get-ExistingVMSettings $config } 'opencore.iso'
+    Write-Host 'PASS  已挂载的磁盘缺失时停止，允许安装后卸下恢复盘'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
