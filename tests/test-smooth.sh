@@ -8,9 +8,15 @@ mock_tool() {
     echo "Effective resolution: ${1}x${2}"
 }
 
+i=0
 for mode in 1280x720 1600x900 1920x1080 2560x1440 1280x800 1600x1000 1920x1200 2560x1600; do
+    i=$((i + 1))
+    [[ "$(choose_display <<< "$i" 2>/dev/null)" == "$mode" ]]
     set_display "$mode" mock_tool
 done
+[[ "$(choose_display <<< "" 2>/dev/null)" == 1600x900 ]]
+[[ -z "$(choose_display <<< q 2>/dev/null)" ]]
+if choose_display <<< 10 >/dev/null 2>&1; then exit 1; fi
 
 wrong_size() { echo "Effective resolution: 1920x1080"; }
 no_change() { echo "Unable to set resolution"; }

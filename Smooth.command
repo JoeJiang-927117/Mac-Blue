@@ -21,6 +21,21 @@ set_display() {
     fi
 }
 
+choose_display() {
+    local choice
+    echo "选择屏幕比例和画质。数字越小，图形负载通常越低。" >&2
+    echo "16:9    1  1280×720    2  1600×900     3  1920×1080    4  2560×1440" >&2
+    echo "16:10   5  1280×800    6  1600×1000    7  1920×1200    8  2560×1600" >&2
+    printf '输入 1 至 8，直接回车选 1600×900，q 取消：' >&2
+    IFS= read -r choice || return 1
+    case "$choice" in
+        1) echo 1280x720 ;; 2|'') echo 1600x900 ;; 3) echo 1920x1080 ;; 4) echo 2560x1440 ;;
+        5) echo 1280x800 ;; 6) echo 1600x1000 ;; 7) echo 1920x1200 ;; 8) echo 2560x1600 ;;
+        q|Q) return 0 ;;
+        *) echo "选项无效，没有修改分辨率。" >&2; return 2 ;;
+    esac
+}
+
 main() {
     local tool="/Library/Application Support/VMware Tools/vmware-resolutionSet"
     local iso="/Volumes/OPENCORE/OC4VM/iso/darwin.iso"
@@ -39,6 +54,10 @@ main() {
         return 1
     fi
     echo "请先关闭 VMware 的「查看 → 自动调整大小 → 自动适应客户机」，避免窗口改变时重设分辨率。"
+    if [[ -t 0 && $# -eq 0 ]]; then
+        mode=$(choose_display) || return $?
+        [[ -n "$mode" ]] || return 0
+    fi
     set_display "$mode" "$tool" || return $?
     echo "本次调整不使用管理员权限。若重启后分辨率恢复，可再次运行。"
     echo "建议在 macOS 的「系统设置 → 辅助功能 → 显示」中打开「减弱动态效果」和「降低透明度」。"

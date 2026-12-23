@@ -32,9 +32,11 @@ function Invoke-FakeCtl {
         'doctor' { $global:LASTEXITCODE = 1; $checksOK; $noSource }
         'list' { $inventory }
         'create' { if ($failCreate) { $global:LASTEXITCODE = 1 } }
+        'set' { if ($failSet) { $global:LASTEXITCODE = 1 } }
     }
 }
 function Read-Host { $consent }
+function Show-GpuResources { if ($lowSpace) { throw '目标盘空间过低' } }
 function Run-Case([string]$Operation) {
     $calls.Clear()
     Start-ReimsVM 'Invoke-FakeCtl' $Operation
@@ -59,6 +61,34 @@ Assert-GPU ($calls.Count -eq 3) '运行时不应重复创建或启动'
 $inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
 Run-Case Start
 Assert-GPU ($calls.Count -eq 4 -and $calls[3] -eq 'start mba-tahoe') '已有虚拟机应直接启动'
+foreach ($mode in @{
+    Native = '--borderless true --refresh-rate auto'
+    Steady = '--borderless true --refresh-rate 60'
+    High = '--borderless true --refresh-rate 120'
+    Wide = '--borderless false --refresh-rate 60 --resolution 1600x900'
+    Tall = '--borderless false --refresh-rate 60 --resolution 1600x1000'
+}.GetEnumerator()) {
+    $DisplayMode = $mode.Key
+    Run-Case Start
+    Assert-GPU ($calls[3] -ceq "set mba-tahoe $($mode.Value)" -and $calls[4] -ceq 'start mba-tahoe') '未按所选模式更新显示设置'
+}
+$DisplayMode = 'High'
+$failSet = $true
+Assert-GPUFailure { Run-Case Start } '显示设置'
+Assert-GPU ($calls.Count -eq 4) '设置失败不应启动'
+$failSet = $false
+$lowSpace = $true
+Assert-GPUFailure { Run-Case Start } '目标盘'
+Assert-GPU ($calls.Count -eq 3) '空间不足应在应用设置前停止'
+$lowSpace = $false
+$inventory = '[]'
+Run-Case Start
+Assert-GPU ($calls[3] -match 'create .* --refresh-rate 120 ') '新建时应应用高刷设置'
+$inventory = '[{"name":"mba-tahoe","state":"running"}]'
+Run-Case Start
+Assert-GPU ($calls.Count -eq 3) '已在运行不应更新显示设置'
+$inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
+Write-Host 'PASS  显示模式与设置失败保护'
 Run-Case Eject
 Assert-GPU ($calls[3] -eq 'eject mba-tahoe') '弹出安装盘失败'
 $inventory = '[{"name":"mba-tahoe","state":"broken"}]'

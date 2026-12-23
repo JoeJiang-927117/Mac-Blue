@@ -103,6 +103,18 @@ try {
     function Get-CimInstance { @{ FreePhysicalMemory = 9GB / 1KB } }
     function Get-QemuImg { throw '重复运行不应安装 QEMU' }
     $VMDirectory = $targetPath
+    $CheckOnly = $true
+    $NoLaunch = $false
+    Start-MacSetup 3>$null
+    $VMDirectory = Join-Path $root 'check target'
+    function Find-QemuImg { return $null }
+    $messages = Start-MacSetup 3>&1
+    Assert-True ("$messages" -match 'QEMU') '未提示缺少 QEMU'
+    Assert-True (!(Test-Path -LiteralPath $VMDirectory) -and $launches.Count -eq 0) '检查模式不应创建或启动虚拟机'
+    $VMDirectory = $targetPath
+    $CheckOnly = $false
+    $NoLaunch = $true
+    Write-Host 'PASS  只读预检覆盖新装与已有虚拟机'
     Add-Content -LiteralPath $config -Value '# user edit'
     $before = (Get-FileHash -LiteralPath $config).Hash
     $messages = Start-MacSetup 3>&1

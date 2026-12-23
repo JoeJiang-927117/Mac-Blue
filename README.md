@@ -1,8 +1,36 @@
 # Mac-Blue-Apple
 
-Windows 11 x64 · Intel。已安装 VMware 版的用户可直接双击 **Start.cmd** 请求全屏开机，无需重装。已经开机时，点击虚拟机窗口并按 **Ctrl + Alt + Enter** 进入或退出全屏。
+Windows 11 x64 · Intel。以使用原装 **Terminal**、写代码和运行命令行 Agent 为主，优先用 VMware 版。已有本项目默认位置的 VMware 虚拟机可以直接启动。已经开机时，点击虚拟机窗口并按 **Ctrl + Alt + Enter** 进入或退出全屏。
 
 > 这是社区方案。Apple 的 [macOS 软件许可](https://www.apple.com/legal/sla/) 将虚拟化限定在符合许可条件的 Apple 品牌硬件上。请在使用前确认许可。非 Apple 硬件无法使用 Apple 半虚拟化 GPU，图形性能和 Apple 账号功能会受限。
+
+## Windows 图形启动器
+
+| 下载 | 使用说明 |
+| --- | --- |
+| [MacBlue-VMware.exe](downloads/MacBlue-VMware.exe) | 先安装 Workstation Pro 17.6+。点击「环境检查」只检查主机、依赖和已有磁盘。选全屏或窗口，点击「启动 macOS」 |
+| [MacBlue-GPU.exe](downloads/MacBlue-GPU.exe) | 独立的第三方 reims-vgpu Beta。第一次检查需要确认下载组件。须另装 macOS Tahoe 26.4+，详见 [GPU 说明](GPU.md) |
+
+两个 EXE 均可单独下载，包含启动逻辑、透明图标、指南和工具文件。VMware、QEMU、图形驱动和 macOS 均需另行安装或在启动过程中下载。首次安装 macOS 仍需在恢复界面操作。程序没有代码签名，Windows 可能提示未知发布者。请从可信来源获取，核对 [SHA-256](downloads/SHA256SUMS)，或审阅源码后自行构建。无需关闭安全软件。
+
+Windows PowerShell 会显示安装提示和报错。请在该窗口回答安装确认，不要同时运行两台虚拟机。启动器每次将内置脚本写入新的本地目录，脚本结束后尝试清理。手动下载的原版组件 ZIP 放在 EXE 旁即可。按「打开工具目录」可将所需文件复制到 macOS。Windows 端工具保存在 `%LOCALAPPDATA%\Mac-Blue-Apple\Tools`。
+
+## 在 macOS 里使用 Terminal 和 Agent
+
+1. 在完整的 macOS 桌面按 **Command + 空格**，搜索 **Terminal**（终端），或打开「应用程序 → 实用工具 → 终端」。安装恢复环境里的终端只适合维护系统。VMware 捕获键盘后，Windows 键通常对应 Command。
+2. 输入 `echo "$TERM_PROGRAM"`、`uname -m`、`sw_vers -productVersion`。原装终端通常显示 `Apple_Terminal`，这里的虚拟机架构是 `x86_64`。也可在 macOS 终端键入 `/bin/bash` 和一个空格，拖入 [Terminal.command](Terminal.command) 后按回车。它检查系统 Terminal.app 的 Apple 签名、显示命令路径并在主目录打开交互式 zsh。不会下载软件、修改默认 shell 或读取凭据。
+3. 如需 Git 和编译器，运行 `xcode-select --install`。按 [OpenAI 官方指南](https://github.com/openai/codex#quickstart) 安装 Codex CLI。如果已有 Node.js 和 npm，可运行 `npm install -g @openai/codex`。也可在 [官方发布页](https://github.com/openai/codex/releases/latest) 选择 `codex-x86_64-apple-darwin.tar.gz`。安装后用 `codex --version` 检查。进入受信任的项目目录，运行 `codex`，按官方提示登录 ChatGPT。
+4. Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macOS 里克隆仓库，或只共享所需目录。优先在虚拟磁盘内运行构建和测试。工具需支持 Intel Mac，Apple 芯片专属应用、依赖嵌套虚拟化的容器和 GPU 工作负载需分别验证。切勿把带有凭据的快照分享给他人。
+
+## Apple 账号
+
+[OC4VM 安装指南](https://github.com/DrDonk/OC4VM/wiki/Installing-macOS) 明确要求跳过 Apple 账号。VMware 版请创建本地用户，取消使用 Apple 账号管理该用户，选择「稍后设置」。GPU 试用版的系统登录也未验证。Terminal 和 Codex CLI 不依赖 Apple 账号。
+
+在支持的 macOS 环境中，打开「苹果菜单 → 系统设置」，在边栏顶部选择「登录 Apple 账号」。也可点启动器的「登录说明 → 打开工具目录」，将 [AppleAccount.command](AppleAccount.command) 复制到 Mac，在 Mac 终端键入 `/bin/bash` 和一个空格，拖入文件并按回车。它只请求打开 Apple 的系统设置。若只打开了设置主页，请手动点边栏顶部的登录入口。请勿在 Windows 启动器或终端输入密码和验证码。
+
+能打开设置不意味着 Apple 会接受虚拟机的登录请求。此工具不更改设备身份，不会接收凭据，也无法激活 iCloud、App Store 或 iMessage。若必须使用这些服务，请在受支持的 Mac 上使用 Apple 账号。参阅 [Apple 登录说明](https://support.apple.com/zh-cn/111001)。
+
+## 其他入口
 
 | 入口 | 用法 |
 | --- | --- |
@@ -17,7 +45,7 @@ Windows 11 x64 · Intel。已安装 VMware 版的用户可直接双击 **Start.c
 2. [下载脚本 ZIP](https://github.com/JoeJiang-927117/Mac-Blue-Apple/archive/refs/heads/main.zip)，确认来源后解压整个文件夹。保留 `Start.cmd` 与 `Setup.ps1` 在同一目录。无需管理员身份启动脚本。
 3. 双击 **Start.cmd**。缺少 QEMU 时，输入 `y` 可以通过 WinGet 安装，Windows 可能要求管理员确认。也可以先手动安装 [QEMU for Windows](https://www.qemu.org/download/#windows)，保证 `qemu-img.exe` 在 PATH 或默认安装目录中。
 4. 脚本通过 VMware 的 `-X` 参数请求全屏开机。若 VMware 询问虚拟机来源，新建副本可选「我已复制该虚拟机」。在 OpenCore 界面选择 **macOS Base System**，或等待自动引导。
-5. 确认恢复界面显示 **重新安装 macOS Sequoia**，选择 **Macintosh HD**。模板系统盘已经分区，无需抹盘。保持联网，允许多次自动重启。初次设置可跳过 Apple 账号。完成后关机，建议拍摄快照。
+5. 确认恢复界面显示 **重新安装 macOS Sequoia**，选择 **Macintosh HD**。模板系统盘已经分区，无需抹盘。保持联网，允许多次自动重启。初次设置请跳过 Apple 账号。完成后关机，建议拍摄快照。
 
 图文参考：[准备恢复盘](https://github.com/DrDonk/OC4VM/wiki/Before-Installation) · [安装系统](https://github.com/DrDonk/OC4VM/wiki/Installing-macOS) · [安装后设置](https://github.com/DrDonk/OC4VM/wiki/After-Installation)
 
@@ -34,7 +62,7 @@ Windows 11 x64 · Intel。已安装 VMware 版的用户可直接双击 **Start.c
 1. **在 Windows 上**，接通笔记本电源，使用 SSD，关闭暂时不用的大型应用。8 GiB 虚拟机开机前，建议让 Windows 有约 10 GiB 可用内存。脚本会报告当前值。保留 4 个虚拟 CPU 即可。新版按 [OC4VM 建议](https://github.com/DrDonk/OC4VM/wiki/CPUs-and-Cores) 设为 2 个处理器、每个 2 核。旧版虚拟机可在关机后于「编辑虚拟机设置 → 处理器」手动调整。
 2. **在 macOS 桌面上**，用访达按 `Shift + Command + G`，输入 `/Volumes/OPENCORE/OC4VM/iso/`。打开 `darwin.iso`，安装 VMware Tools 并重启 macOS。只在系统确认安装来源可信时继续。
 3. **只在需要固定分辨率时**关闭 Autofit Guest，避免窗口变化时重设分辨率。高清自适应模式请跳过第 3、4 步。
-4. **在 macOS 里**下载并解压本仓库的 ZIP，进入解压目录，双击 `Smooth.command`。也可以用终端输入 `/bin/bash` 和一个空格，拖入该文件再回车。脚本调用 VMware Tools 请求 **1600×900** 并检查实际分辨率，不需要管理员权限。重启后设置可能复原。
+4. **在 macOS 里**双击 `Smooth.command`，或用终端输入 `/bin/bash` 和一个空格，拖入该文件再回车。从菜单按比例选 1 至 8，直接回车使用 **1600×900**，输入 q 取消。脚本调用 VMware Tools 并检查实际分辨率，无需管理员权限。重启后设置可能复原。
 5. 在 macOS「系统设置 → 辅助功能 → 显示」打开「减弱动态效果」和「降低透明度」。选择静态壁纸。在「桌面与程序坞」把最小化效果改成「缩放」。这些偏好设置需要手动调整，可以随时改回。
 
 1600×900 比 1920×1080 每帧少约 31% 的像素。在 macOS 终端进入解压目录，执行下列示例之一，或换成表中的其他尺寸。若没有生效，可在 macOS 的显示器设置中选择可用分辨率。
@@ -97,7 +125,11 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -VMDir
 - **恢复镜像失败**。脚本调用 OC4VM 内的 `macrecovery.exe`，使用[上游 Sequoia 对应的参数](https://github.com/DrDonk/recoveryOS/blob/84d1625/recoveryOS.go)，由该工具下载并根据 Apple 的 chunklist 校验镜像。检查是否可访问 Apple 恢复服务。Apple 提供的版本可能变化，如果恢复界面的版本不符合预期，请停止安装。
 - **转换或引导失败**。确认 QEMU 支持 DMG，检查 VMware 版本与 VT-x 状态。参阅 [OC4VM 已知问题](https://github.com/DrDonk/OC4VM/wiki/Knowledge-Base)。无需预先关闭 Hyper-V 或内存完整性。
 
-## 测试
+## 构建与测试
+
+在 Windows 11 x64 上用 Windows PowerShell 进入源码目录，运行 `.\Build.ps1`。使用系统 .NET Framework C# 编译器，生成两个 EXE 和校验清单。运行 `.\Build.ps1 -Test -OutputDirectory .\build` 会另外打开界面、保存预览图、比对内置文件和全部参数组合，不会开机。Linux 测试可由 PowerShell 7 传入 `-MonoCompiler /path/to/mcs.exe`，需要 Mono、WinForms、libgdiplus 与图形显示环境。
+
+下载后在 EXE 目录运行 `Get-FileHash .\MacBlue-*.exe -Algorithm SHA256`，逐个对照仓库清单。不同编译器构建的二进制文件可能有不同哈希。
 
 将上游 ZIP 放到仓库根目录，在 PowerShell 中运行以下命令。
 

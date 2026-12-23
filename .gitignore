@@ -6,3 +6,6 @@
 *.dmg
 *.chunklist
 *.log
+/build/
+/downloads/Test-Launcher.exe
+/downloads/*.exe.*png

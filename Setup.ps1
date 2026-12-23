@@ -3,11 +3,14 @@
 param(
     [string]$VMDirectory = (Join-Path $HOME 'Virtual Machines/Mac-Blue-Apple'),
     [switch]$Windowed,
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$CheckOnly,
+    [switch]$FromLauncher
 )
 
 $ErrorActionPreference = 'Stop'
 $archiveName = 'oc4vm-3.0.1.zip'
+$packageDir = if ($FromLauncher -and $env:MBA_PACKAGE_DIR) { $env:MBA_PACKAGE_DIR } else { $PSScriptRoot }
 $releaseUrl = 'https://github.com/DrDonk/OC4VM/releases/download/3.0.1'
 $archiveHash = 'f328a8861c823391b5bf7c0c189b5075c24701721e3a096d3d6c45db8c14b5afc2f4947e3639559f43277225b08f6335846be1b34cb0a3e3e3f3cc4771d5b9e1'
 
@@ -30,6 +33,9 @@ function Show-ResourceStatus([string]$Target, [long]$GuestMB, [bool]$NewVM) {
     Write-Host ('Windows 可用内存 {0:N1} GiB，虚拟机分配 {1:N1} GiB，目标盘可用 {2:N1} GiB。' -f ($free / 1GB), ($GuestMB / 1024), ($drive.AvailableFreeSpace / 1GB))
     if ($free -lt ($GuestMB * 1MB + 2GB)) {
         Write-Warning '开机后 Windows 可能频繁换页。建议先关闭占用内存较多的程序，给 Windows 额外留出约 2 GiB 可用内存。'
+    }
+    if ($drive.AvailableFreeSpace -lt 5GB -or ($NewVM -and $drive.AvailableFreeSpace -lt 40GB)) {
+        throw '目标盘可用空间过低。请先清理空间，新装系统建议至少预留 80 GiB。'
     }
     if ($NewVM -and $drive.AvailableFreeSpace -lt 80GB) {
         Write-Warning '建议目标盘至少留出 80 GiB 用于安装和后续更新。'
@@ -192,7 +198,7 @@ function New-MacVM([string]$Target, [string]$QemuImg, [string]$Archive) {
             $Archive = Join-Path $stage $archiveName
             $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
             & $curl --fail --location --proto '=https' --retry 2 --connect-timeout 30 --output $Archive "$releaseUrl/$archiveName"
-            if ($LASTEXITCODE -ne 0) { throw "OC4VM 下载失败。可手动将 $archiveName 放在 Start.cmd 旁重试。" }
+            if ($LASTEXITCODE -ne 0) { throw "OC4VM 下载失败。可手动将 $archiveName 放在启动器旁重试。" }
         } else {
             Write-Host '[2/4] 校验本地 OC4VM 3.0.1 压缩包的 SHA-512。'
         }
@@ -219,6 +225,7 @@ function Start-MacSetup {
         if (!(Test-Path -LiteralPath $vmx -PathType Leaf)) { throw "目标目录已存在，未修改任何文件。请选择新的 -VMDirectory：$target" }
         if (Test-Path -LiteralPath "$vmx.lck") {
             Write-Warning 'VMware 已锁定该虚拟机。若已开机，请在 VMware 窗口内按 Ctrl+Alt+Enter 切换全屏。切勿手动删除锁文件。'
+            if ($FromLauncher -and !$CheckOnly) { [void](Read-Host '按回车返回启动器') }
             return
         }
         $settings = Get-ExistingVMSettings $vmx
@@ -226,13 +233,18 @@ function Start-MacSetup {
         Write-Host '已有虚拟机，跳过下载和配置，不覆盖现有文件。'
     } else {
         Show-ResourceStatus $target 8192 $true
+        if ($CheckOnly) {
+            if (!(Find-QemuImg)) { Write-Warning '首次创建还需要 QEMU，启动时可确认安装。' }
+            Write-Host '尚未创建虚拟机。本次仅检查环境，没有下载或安装。'
+            return
+        }
         $qemuImg = Get-QemuImg
-        New-MacVM $target $qemuImg (Join-Path $PSScriptRoot $archiveName)
+        New-MacVM $target $qemuImg (Join-Path $packageDir $archiveName)
         Write-Host '首次开机后，请在恢复界面选择“重新安装 macOS Sequoia”，目标选择 Macintosh HD。'
     }
     Write-Host "虚拟机文件：$vmx"
     Write-Host '高清全屏建议先安装 VMware Tools 并开启「自动适应客户机」。若仍卡顿，再用 Smooth.command 调低分辨率。'
-    if (!$NoLaunch) {
+    if (!$NoLaunch -and !$CheckOnly) {
         # Workstation 的启动开关区分大小写。只控制本次启动，不重写用户的 VMX。
         $powerOn = if ($Windowed) { '-x' } else { '-X' }
         Start-Process -FilePath $vmware -ArgumentList ('{0} "{1}"' -f $powerOn, $vmx)
@@ -241,9 +253,13 @@ function Start-MacSetup {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    try { Start-MacSetup }
+    try {
+        Start-MacSetup
+        if ($FromLauncher -and $CheckOnly) { [void](Read-Host '按回车返回启动器') }
+    }
     catch {
         Write-Host "配置未完成：$($_.Exception.Message)" -ForegroundColor Red
+        if ($FromLauncher) { [void](Read-Host '按回车返回启动器') }
         exit 1
     }
 }
