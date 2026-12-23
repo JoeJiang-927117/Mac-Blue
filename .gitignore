@@ -1,0 +1,8 @@
+*.zip
+*.vmdk
+*.vmx
+*.nvram
+*.iso
+*.dmg
+*.chunklist
+*.log
