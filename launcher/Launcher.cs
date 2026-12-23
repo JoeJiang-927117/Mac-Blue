@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mac Blue Apple")]
 [assembly: AssemblyDescription("Windows launcher for Mac-Blue-Apple")]
-[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
 
 internal sealed class Launcher : Form
 {
@@ -237,7 +237,7 @@ internal sealed class Launcher : Form
         Caption(account,"1    在受支持的 Mac 上，打开苹果菜单 → 系统设置。",13,116,435,46,10.5f,Palette.Light);
         Caption(account,"2    在边栏顶部选择「登录 Apple 账号」。",13,164,435,46,10.5f,Palette.Light);
         Caption(account,"3    仅在 Apple 系统界面输入账号、密码和验证码。",13,212,435,46,10.5f,Palette.Light);
-        Caption(account,"也可将工具目录里的 AppleAccount.command 复制到 Mac，\n在终端运行它打开系统设置。启动器不会接收登录信息。",13,273,440,72,9.5f,Palette.Soft);
+        Caption(account,"在 Mac 终端进入工具目录，检查网络与时间偏差。\n/bin/bash AppleAccount.command --check\n将 --check 换成 --time 可打开日期与时间设置。",13,273,439,72,9.5f,Palette.Soft);
         ActionButton(account,"打开工具目录",13,372,251,50,Finish.Launch,delegate { Open(ExportTools()); });
         ActionButton(account,"返回",277,372,162,50,Finish.Outline,delegate { ShowAccount(false); });
 
