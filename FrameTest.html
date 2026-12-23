@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全屏流畅度测试 · Mac-Blue-Apple</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7fa;color:#132243;font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(960px,92%);margin:5vh auto}
+header,.controls,footer,.stats,.sample{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{color:#4e617e;font-size:14px;padding-bottom:14px;border-bottom:1px solid #d8dfec}
+h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1px;margin:24px 0 0}
+p{color:#567;font-size:14px;margin:6px 0 18px}
+button{border:0;background:#164fda;color:white;padding:12px 23px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+button:hover{background:#143d9a}
+.scene{height:clamp(200px,37vh,400px);position:relative;overflow:hidden;border-radius:22px;background:radial-gradient(ellipse at 24% 140%,#7ceedb,transparent 64%),radial-gradient(ellipse at 90% 0,#b6a2fc,transparent 56%),#275bdd;margin:22px 0}
+.panel{position:absolute;width:min(65%,470px);height:80%;top:10%;left:50%;margin-left:0;transform:translateX(-50%);overflow:hidden;background:#fafbff;border:1px solid white;border-radius:16px;box-shadow:0 17px 44px #0c214e42}
+.sample{height:60px;flex-wrap:nowrap;justify-content:start;padding:0 8%;border-bottom:1px solid #dfe6f0;font-size:14px;white-space:nowrap}
+.sample span{margin-left:auto;color:#62708c;font-variant-numeric:tabular-nums}
+.sample i{display:block;flex-shrink:0;width:24px;height:24px;border-radius:8px}
+.progress{position:absolute;bottom:0;width:100%;height:5px;transform-origin:left;transform:scaleX(0);background:#72f8c8}
+.stats{display:grid;grid-template-columns:repeat(3,1fr)}
+.stats div{background:white;border:1px solid #e2e6f0;padding:16px 20px;border-radius:16px;color:#526380;font-size:14px}
+b{color:#132243}
+output{display:block;font-size:clamp(20px,4vw,32px);font-weight:650;color:#132243;font-variant-numeric:tabular-nums}
+footer{font-size:14px;color:#4f5f79;margin:18px 0}
+#status{font-weight:600;color:#1746a9}
+#history{list-style:none;padding:0;color:#456;font-size:14px}
+li{border-top:1px solid #d8dfec;padding:10px 0;font-variant-numeric:tabular-nums}
+@media(max-width:620px){.stats div{padding:10px;font-size:12px}.sample span{display:none}.stats{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+<header><b>Mac-Blue-Apple</b><span id="size"></span></header>
+<h1>滚动与窗口移动测试</h1>
+<p>在相同浏览器、缩放和分辨率下对比。预热 1 秒，采样 10 秒。请保持本页在前台。</p>
+<div class="controls"><span role="status" id="status">准备就绪</span><button id="start">开始测试</button></div>
+<div class="scene" aria-hidden="true">
+<div class="panel"><div id="rows"></div></div><div class="progress"></div>
+</div>
+<section class="stats">
+<div>平均回调次数 / 秒<output id="rate">—</output></div>
+<div>P95 间隔 · ms<output id="p95">—</output></div>
+<div>超过 50 ms 的间隔<output id="slow">—</output></div>
+</section>
+<footer>这里记录浏览器的动画回调间隔。P95 表示 95% 的间隔不超过这个值，越小通常越平稳。实际屏幕帧率、输入延时和 Metal 性能需另行测量。</footer>
+<ul id="history"></ul>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const rows = el("rows"), panel = document.querySelector(".panel"), bar = document.querySelector(".progress");
+const colors = ["#5588ff","#50bba8","#f6ac56","#9677e8"];
+for (let i=0;i<32;i++) {
+  const row = document.createElement("div");
+  row.className = "sample";
+  row.innerHTML = '<i style="background:'+colors[i%4]+'"></i>第 '+String(i+1).padStart(2,"0")+' 项<span>本地样本</span>';
+  rows.append(row);
+}
+function screenLabel() {
+  return '视口 ' + innerWidth + ' × ' + innerHeight + '  ·  像素比 ' + devicePixelRatio;
+}
+function stats(intervals) {
+  const sorted = intervals.slice().sort((a,b)=>a-b);
+  return [
+    (1000*intervals.length/intervals.reduce((s,v)=>s+v,0)).toFixed(1),
+    sorted[Math.ceil(sorted.length*0.95)-1].toFixed(1),
+    intervals.filter(v=>v>50).length
+  ];
+}
+let active = false, handle, first, previous, start, intervals, label;
+function stop(message) {
+  active = false;
+  cancelAnimationFrame(handle);
+  el("start").textContent = "重新测试";
+  el("status").textContent = message;
+  if (message !== "测试完成") bar.style.transform = "scaleX(0)";
+}
+function step(t) {
+  if (!active) return;
+  if (first === undefined) first = t;
+  const dt = t-first;
+  const x = Math.sin(dt * Math.PI / 2000)*18;
+  panel.style.transform = "translateX("+(-50+x)+"%)";
+  rows.style.transform = "translateY("+(-735*(1-Math.cos(dt*Math.PI/2400)))+"px)";
+  if (dt >= 1000) {
+    if (previous === undefined) {
+      start = t;
+      el("status").textContent = "采样中，请勿切换标签页";
+    } else if (t>previous) intervals.push(t-previous);
+    previous = t;
+    bar.style.transform = "scaleX("+Math.min(1,(t-start)/10000)+")";
+    if (t-start>=10000) {
+      const values = stats(intervals);
+      ["rate","p95","slow"].forEach((id,i)=>el(id).textContent=values[i]);
+      const row = document.createElement("li");
+      row.textContent = label+"  ·  "+values[0]+" 次/秒  ·  P95 "+values[1]+" ms  ·  长间隔 "+values[2]+" 次";
+      el("history").prepend(row);
+      return stop("测试完成");
+    }
+  }
+  handle = requestAnimationFrame(step);
+}
+el("size").textContent = screenLabel();
+el("start").onclick = () => {
+  if (active) return stop("已取消，本轮未计入结果");
+  active = true;
+  label = screenLabel();
+  first = previous = undefined;
+  intervals = [];
+  el("start").textContent = "停止";
+  el("status").textContent = "预热中…";
+  bar.style.transform = "scaleX(0)";
+  ["rate","p95","slow"].forEach(id=>el(id).textContent="—");
+  handle = requestAnimationFrame(step);
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden && active) stop("页面离开前台，请重测");});
+window.addEventListener("resize",()=>{
+  el("size").textContent = screenLabel();
+  if (active && screenLabel() !== label) stop("视口改变，请重测");
+});
+</script>
+</body>
+</html>

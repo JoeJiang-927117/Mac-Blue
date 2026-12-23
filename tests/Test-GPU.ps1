@@ -1,0 +1,88 @@
+﻿#requires -Version 5.1
+param([string]$ZipPath)
+. (Join-Path $PSScriptRoot '../TryGPU.ps1')
+
+function Assert-GPU([bool]$Ok, [string]$Message) {
+    if (!$Ok) { throw $Message }
+}
+function Assert-GPUFailure([scriptblock]$Run, [string]$Expected) {
+    try { & $Run } catch {
+        if ($_.Exception.Message -notmatch $Expected) { throw }
+        return
+    }
+    throw "未能阻止异常情况：$Expected"
+}
+
+$checksOK = @('ok   host: Windows', 'ok   qemu: version', 'ok   vulkan: test',
+    'ok   reims-util: version', 'ok   hypervisor platform: on, with a hypervisor running')
+$noSource = 'FAIL checkout: no install record: reims-ctl update needs scripts/install-ctl.sh to have run'
+Assert-ReimsDiagnostics $checksOK 0
+Assert-GPUFailure { Assert-ReimsDiagnostics $checksOK 1 } '自检未通过'
+Assert-GPUFailure { Assert-ReimsDiagnostics ($checksOK + $noSource + 'FAIL cpu: AVX2') 1 } '自检未通过'
+Assert-GPUFailure { Assert-ReimsDiagnostics ($checksOK + 'FAIL hypervisor platform: off') 1 } 'Windows Hypervisor'
+Assert-GPUFailure { Assert-ReimsDiagnostics ($checksOK + 'FAIL vulkan: no GPU') 1 } 'Vulkan GPU'
+Assert-GPUFailure { Assert-ReimsDiagnostics @('ok   host: Windows') 0 } '缺少'
+Write-Host 'PASS  预检拒绝不完整、无虚拟化、无 Vulkan 及其他异常结果'
+
+$calls = [Collections.Generic.List[string]]::new()
+function Invoke-FakeCtl {
+    $calls.Add(($args -join ' '))
+    $global:LASTEXITCODE = 0
+    switch ($args[0]) {
+        'doctor' { $global:LASTEXITCODE = 1; $checksOK; $noSource }
+        'list' { $inventory }
+        'create' { if ($failCreate) { $global:LASTEXITCODE = 1 } }
+    }
+}
+function Read-Host { $consent }
+function Run-Case([string]$Operation) {
+    $calls.Clear()
+    Start-ReimsVM 'Invoke-FakeCtl' $Operation
+}
+$inventory = '[]'
+$consent = 'n'
+Run-Case Check
+Assert-GPU (($calls -join '|') -eq 'doctor|gpus') '检测不应读取或改动虚拟机'
+Run-Case Start
+Assert-GPU ($calls.Count -eq 3) '取消时不应创建'
+$consent = 'y'
+$failCreate = $true
+Assert-GPUFailure { Run-Case Start } '创建失败'
+Assert-GPU ($calls.Count -eq 4) '创建失败不应启动'
+$failCreate = $false
+Run-Case Start
+Assert-GPU ($calls[3] -ceq 'create mba-tahoe --macos tahoe --graphics reims-vgpu --gpu auto --cpus 4 --memory 8G --disk-size 128G --borderless true --refresh-rate auto --prev-lang zh-Hans:252 --ssh-port 0') '新虚拟机参数不正确'
+Assert-GPU ($calls[4] -eq 'start mba-tahoe') '应启动已创建的虚拟机'
+$inventory = '[{"name":"mba-tahoe","state":"running"}]'
+Run-Case Start
+Assert-GPU ($calls.Count -eq 3) '运行时不应重复创建或启动'
+$inventory = '[{"name":"mba-tahoe","state":"stopped"}]'
+Run-Case Start
+Assert-GPU ($calls.Count -eq 4 -and $calls[3] -eq 'start mba-tahoe') '已有虚拟机应直接启动'
+Run-Case Eject
+Assert-GPU ($calls[3] -eq 'eject mba-tahoe') '弹出安装盘失败'
+$inventory = '[{"name":"mba-tahoe","state":"broken"}]'
+Assert-GPUFailure { Run-Case Start } 'broken'
+$inventory = 'unknown'
+Assert-GPUFailure { Run-Case Start } '无法读取'
+Write-Host 'PASS  试用版确认、创建、重复启动保护和恢复盘管理'
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('MBA-GPU-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($root)
+try {
+    $bad = Join-Path $root 'bad.zip'
+    Set-Content -LiteralPath $bad -Value 'bad'
+    Assert-GPUFailure { Install-ReimsPackage $root $bad } 'SHA-256'
+    Assert-GPU (@(Get-ChildItem -LiteralPath $root -Directory -Force).Count -eq 0) '校验失败后有残留'
+    Write-Host 'PASS  拒绝损坏的压缩包'
+    if ($ZipPath) {
+        $archive = (Resolve-Path -LiteralPath $ZipPath).ProviderPath
+        Install-ReimsPackage $root $archive
+        $installed = Join-Path $root $package
+        Assert-ReimsTools $installed
+        Assert-GPUFailure { Install-ReimsPackage $root $archive } '未覆盖'
+        [IO.File]::WriteAllText((Join-Path $installed 'bin/reims-ctl.exe'), 'test')
+        Assert-GPUFailure { Assert-ReimsTools $installed } '校验不符'
+        Write-Host 'PASS  Windows 发布包解压、内容验证、重复安装保护及损坏检测'
+    }
+} finally { Remove-Item -LiteralPath $root -Recurse -Force }

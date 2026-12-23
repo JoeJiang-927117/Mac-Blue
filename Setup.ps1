@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$VMDirectory = (Join-Path $HOME 'Virtual Machines/Mac-Blue-Apple'),
+    [switch]$Windowed,
     [switch]$NoLaunch
 )
 
@@ -217,7 +218,7 @@ function Start-MacSetup {
     if (Test-Path -LiteralPath $target) {
         if (!(Test-Path -LiteralPath $vmx -PathType Leaf)) { throw "目标目录已存在，未修改任何文件。请选择新的 -VMDirectory：$target" }
         if (Test-Path -LiteralPath "$vmx.lck") {
-            Write-Warning 'VMware 已锁定该虚拟机。请切换到 VMware 查看运行状态，切勿手动删除锁文件。'
+            Write-Warning 'VMware 已锁定该虚拟机。若已开机，请在 VMware 窗口内按 Ctrl+Alt+Enter 切换全屏。切勿手动删除锁文件。'
             return
         }
         $settings = Get-ExistingVMSettings $vmx
@@ -230,10 +231,12 @@ function Start-MacSetup {
         Write-Host '首次开机后，请在恢复界面选择“重新安装 macOS Sequoia”，目标选择 Macintosh HD。'
     }
     Write-Host "虚拟机文件：$vmx"
-    Write-Host '进入 macOS 桌面后，请安装 VMware Tools 并在虚拟机内运行 Smooth.command，详见 README.md。'
+    Write-Host '高清全屏建议先安装 VMware Tools 并开启「自动适应客户机」。若仍卡顿，再用 Smooth.command 调低分辨率。'
     if (!$NoLaunch) {
-        Start-Process -FilePath $vmware -ArgumentList ('"{0}"' -f $vmx)
-        Write-Host '已请求 VMware 打开配置。请在 VMware 中点击“开启此虚拟机”。'
+        # Workstation 的启动开关区分大小写。只控制本次启动，不重写用户的 VMX。
+        $powerOn = if ($Windowed) { '-x' } else { '-X' }
+        Start-Process -FilePath $vmware -ArgumentList ('{0} "{1}"' -f $powerOn, $vmx)
+        Write-Host '已请求 VMware 开机。按 Ctrl+Alt+Enter 切换全屏，按 Ctrl+Alt 释放鼠标和键盘。'
     }
 }
 

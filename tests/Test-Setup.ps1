@@ -95,6 +95,11 @@ try {
 
     function Test-Computer {}
     function Find-VMware { 'vmware.exe' }
+    $launches = [Collections.Generic.List[string]]::new()
+    function Start-Process($FilePath, $ArgumentList) {
+        Assert-True ($FilePath -eq 'vmware.exe') '调用了错误的程序'
+        $launches.Add($ArgumentList)
+    }
     function Get-CimInstance { @{ FreePhysicalMemory = 9GB / 1KB } }
     function Get-QemuImg { throw '重复运行不应安装 QEMU' }
     $VMDirectory = $targetPath
@@ -102,9 +107,18 @@ try {
     $before = (Get-FileHash -LiteralPath $config).Hash
     $messages = Start-MacSetup 3>&1
     Assert-True ("$messages" -match '换页') '未提示主机可用内存偏少'
+    Assert-True ($launches.Count -eq 0) '-NoLaunch 不应开启虚拟机'
+    $NoLaunch = $false
+    Start-MacSetup 3>$null
+    $Windowed = $true
+    Start-MacSetup 3>$null
+    Assert-True ($launches[0] -ceq ('-X "{0}"' -f $config)) '默认启动必须使用大写 -X 并为路径加引号'
+    Assert-True ($launches[1] -ceq ('-x "{0}"' -f $config)) '窗口模式必须使用小写 -x'
+    Write-Host 'PASS  VMware 全屏、窗口及仅配置模式'
     [void][IO.Directory]::CreateDirectory("$config.lck")
     $messages = Start-MacSetup 3>&1
     Assert-True ("$messages" -match '锁定') '未处理 VMware 锁'
+    Assert-True ($launches.Count -eq 2) '已锁定的虚拟机不应再次启动'
     [IO.Directory]::Delete("$config.lck")
     Assert-Fails { New-MacVM $targetPath 'Invoke-TestQemu' $zipPath } '拒绝覆盖'
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $before) '已有配置被改写'

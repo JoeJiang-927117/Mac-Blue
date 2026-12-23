@@ -5,8 +5,8 @@ set -eu
 set_display() {
     local mode="$1" tool="$2" output
     case "$mode" in
-        1600x900|1280x720|1920x1080) ;;
-        *) echo "可选分辨率为 1600x900、1280x720 或 1920x1080。" >&2; return 2 ;;
+        1280x720|1600x900|1920x1080|2560x1440|1280x800|1600x1000|1920x1200|2560x1600) ;;
+        *) echo "请选择 README.md 中的 16:9 或 16:10 分辨率。" >&2; return 2 ;;
     esac
     if ! output=$("$tool" "${mode%x*}" "${mode#*x}" 2>&1); then
         printf '%s\n' "$output" >&2

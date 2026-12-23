@@ -8,7 +8,7 @@ mock_tool() {
     echo "Effective resolution: ${1}x${2}"
 }
 
-for mode in 1600x900 1280x720 1920x1080; do
+for mode in 1280x720 1600x900 1920x1080 2560x1440 1280x800 1600x1000 1920x1200 2560x1600; do
     set_display "$mode" mock_tool
 done
 
