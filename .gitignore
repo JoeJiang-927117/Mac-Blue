@@ -9,3 +9,5 @@
 /build/
 /downloads/Test-Launcher.exe
 /downloads/*.exe.*png
+
+/downloads/Test-Standalone.exe

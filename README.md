@@ -1,7 +1,7 @@
 # ![Mac Blue Apple · Windows 11 · Intel x64](docs/assets/masthead.svg)
 
 <p align="center">
-  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; v1.1.4
+  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; v2.0.0
 </p>
 
 <p align="center">
@@ -15,22 +15,22 @@
 <table>
   <thead>
     <tr>
+      <th width="50%" align="center">独立版</th>
       <th width="50%" align="center">VMware 版</th>
-      <th width="50%" align="center">GPU 试用版</th>
     </tr>
   </thead>
   <tbody>
     <tr>
+      <td align="center"><a href="docs/assets/standalone.png"><img src="docs/assets/standalone.png" alt="独立版，含系统来源、显示模式、显卡选择与启动入口"></a></td>
       <td align="center"><a href="docs/assets/vmware.png"><img src="docs/assets/vmware.png" alt="VMware 启动器，已选择全屏启动"></a></td>
-      <td align="center"><a href="docs/assets/gpu.png"><img src="docs/assets/gpu.png" alt="GPU 启动器，含显示模式、虚拟机管理与联网入口"></a></td>
     </tr>
     <tr>
+      <td align="center"><strong>Tahoe 26</strong><br>Vulkan 加速</td>
       <td align="center"><strong>Sequoia 15</strong><br>终端与日常开发</td>
-      <td align="center"><strong>Tahoe 26.4</strong><br>Vulkan 加速</td>
     </tr>
     <tr>
+      <td align="center"><a href="downloads/MacBlue.exe" title="下载 MacBlue.exe"><strong>下载 EXE</strong></a> · <a href="Standalone.md">指南</a></td>
       <td align="center"><a href="downloads/MacBlue-VMware.exe" title="下载 MacBlue-VMware.exe"><strong>下载 EXE</strong></a> · <a href="#快速开始">指南</a></td>
-      <td align="center"><a href="downloads/MacBlue-GPU.exe" title="下载 MacBlue-GPU.exe"><strong>下载 EXE</strong></a> · <a href="GPU.md">指南</a></td>
     </tr>
   </tbody>
 </table>
@@ -46,9 +46,13 @@
 
 ## 快速开始
 
-**已有 VMware 虚拟机**　如果系统装在本项目的默认位置，打开 `MacBlue-VMware.exe`，选「全屏启动」或「普通窗口」，点击「启动 macOS」。已开机时，在虚拟机窗口按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Enter</kbd> 切换全屏。
+**独立版**　Windows 11 x64 上使用 [MacBlue.exe](downloads/MacBlue.exe)，无需 VMware。内置 x64 引擎、引导组件和 Vulkan 图形驱动。macOS 系统和 Windows 显卡驱动需另外获取。第三方图形驱动仍在 Beta 阶段。
 
-**首次安装**　两版面向搭载 Intel 处理器的 Windows 11 x64 主机。要用 Terminal、写代码或运行 Agent，建议选 VMware 版。只需下载对应的 EXE，虚拟化软件、显卡驱动和 macOS 另行安装或下载。请一次只运行一台虚拟机。
+1. 先正常关闭其他虚拟机，确认 Windows 虚拟机监控程序平台已启用，主机有 Vulkan 显卡驱动。建议至少 16 GB 内存，系统盘预留 80 GiB。
+2. 双击 EXE，点「环境检查」。通过后选择「Tahoe 当前版」在线恢复和「智能全屏」，点「启动 macOS」。若有黑边，关机后选「原生全屏」。指定 26.4 和本地介质请看[独立版指南](Standalone.md)。
+3. 首次安装请按[新盘初始化步骤](Standalone.md#安装与再次启动)操作。进入桌面后正常关机，点「完成安装」弹盘并联网。下次用同一来源直接启动。
+
+**已有 Sequoia**　独立版新建 Tahoe 虚拟机，不能直接加速 Sequoia。要继续使用原系统，保留 VMware，打开 `MacBlue-VMware.exe`。在虚拟机窗口按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Enter</kbd> 切换全屏。请一次只开一台虚拟机。
 
 <details>
 <summary><strong>下载后如何核对 EXE？</strong></summary>
@@ -56,7 +60,7 @@
 两个启动器都没有代码签名，Windows 可能提示未知发布者。请从可信来源下载，在 EXE 所在目录打开 Windows PowerShell，运行以下命令，逐项对照 [SHA-256 清单](downloads/SHA256SUMS)。
 
 ```powershell
-Get-FileHash .\MacBlue-*.exe -Algorithm SHA256
+Get-FileHash .\MacBlue*.exe -Algorithm SHA256
 ```
 
 如果结果不符，请停止运行并重新下载。也可以审阅源码后[自行构建](#构建与测试)。不同编译器生成的文件哈希可能不同。无需关闭安全软件。
@@ -73,15 +77,6 @@ Get-FileHash .\MacBlue-*.exe -Algorithm SHA256
 
 [准备恢复盘](https://github.com/DrDonk/OC4VM/wiki/Before-Installation) · [安装系统](https://github.com/DrDonk/OC4VM/wiki/Installing-macOS) · [安装后设置](https://github.com/DrDonk/OC4VM/wiki/After-Installation)
 
-### GPU 试用版 · 安装 Tahoe 26.4
-
-GPU 版通过第三方 reims-vgpu Beta 新建 `mba-tahoe-26-4`，与原 VMware 虚拟机分开。请先阅读 **[GPU 安装与画质指南](GPU.md)**，只用测试数据。该版本缺少后续安全更新。
-
-- **安装前**确认 Windows Hypervisor Platform 已启用，显卡驱动支持 Vulkan。若 Apple 目录已下架 26.4，且手头没有可信的离线镜像，安装会停止。
-- **安装时**主机需联网下载组件，虚拟机暂时断网。请按指南核对新虚拟盘及安装介质，再选择对应的离线安装步骤。
-- **进入桌面后**运行 `sw_vers`，核对版本 `26.4` 和构建号 `25E246`。正常关机，在启动器点「完成安装并联网」，输入 `y` 确认弹出安装盘并恢复 NAT，再次开机。
-- **应用异常回退时**可关机后尝试一次「兼容启动」。仅限已弹出安装盘的默认 GPU 配置，普通启动可恢复原有 CPU 行为。详见[适用条件与验证方法](GPU.md#兼容启动)。
-
 **关闭启动器不会关闭虚拟机。** 两版都可拖动插画、蓝标或标题来移动窗口。右上角的圆形按钮用于最小化和关闭。结束使用时，请从 macOS 苹果菜单正常关机。
 
 ## 终端与开发
@@ -96,7 +91,7 @@ sw_vers -productVersion
 
 第一行通常显示 `Apple_Terminal`，第二行显示 Intel 架构 `x86_64`，第三行显示 macOS 版本。
 
-**把工具复制到 Mac。** 在 Windows 启动器的「Terminal 与开发工具」旁点「打开目录」，把所需文件复制到虚拟机。下文的 `.command` 命令都在 **macOS 终端的工具目录**内执行。也可以输入 `/bin/bash` 和一个空格，拖入脚本后按回车。
+**把工具复制到 Mac。** 在独立版点击「开发工具」，或在 VMware 版的「Terminal 与开发工具」旁点「打开目录」，把所需文件复制到虚拟机。下文的 `.command` 命令都在 **macOS 终端的工具目录**内执行。也可以输入 `/bin/bash` 和一个空格，拖入脚本后按回车。
 
 <details>
 <summary><strong>验证 Terminal 签名，检查 Git、Node.js 和 Codex</strong></summary>
@@ -127,15 +122,19 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 
 ## 全屏与画质
 
-| 操作 | VMware 版 | GPU 试用版 |
+| 操作 | VMware 版 | 独立版 |
 | --- | --- | --- |
 | 全屏 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Enter</kbd> 切换 | 关机后在启动器选择全屏模式 |
 | 把控制权交还 Windows | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> 释放键鼠 | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Win</kbd> 释放快捷键 |
-| 显示设置 | VMware Tools 和「自动适应客户机」 | 先试 60 Hz，稳定后再[调整刷新率](GPU.md#管理和画质) |
+| 显示设置 | VMware Tools 和「自动适应客户机」 | 先试 60 Hz，稳定后再[调整刷新率](Standalone.md#全屏与画质) |
 
 ### VMware 显示设置
 
-完全关机并拍摄快照后再启动。在访达按 <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>G</kbd>，前往 `/Volumes/OPENCORE/OC4VM/iso/`。确认来源可信后打开 `darwin.iso`，安装 **VMware Tools** 并重启 macOS。GPU 试用版请跳过这些步骤和 `Smooth.command`。
+**全屏上下有黑边**　点击 VMware 全屏工具栏左侧的图钉取消固定，移开鼠标。启用自动适应客户机，再点「立即适应客户机」。若仍有黑边，把 VMware 版启动器拖到目标屏幕，点「贴合屏幕」。确认复制命令后，关闭自动适应，在已安装 VMware Tools 的 Mac 终端粘贴执行。重新启用自动适应即可恢复。
+
+**透明度与动画**　macOS「辅助功能 → 显示」中，关闭「增强对比度」和「降低透明度」恢复系统半透明效果，开启「降低透明度」让菜单栏和 Dock 更实。关闭「减弱动态效果」，在「桌面与程序坞」选择「神奇效果」尝试神灯动画。VMware Tools 不提供 Metal 加速。
+
+完全关机并拍摄快照后再启动。在访达按 <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>G</kbd>，前往 `/Volumes/OPENCORE/OC4VM/iso/`。确认来源可信后打开 `darwin.iso`，安装 **VMware Tools** 并重启 macOS。若找不到该卷，可把可信的 `darwin.iso` 接入 VMware 的 CD/DVD，在访达「前往 → 电脑」打开 VMware Tools。独立版请跳过这些步骤和 `Smooth.command`。
 
 - **看清代码和小字**　打开 VMware「查看 → 自动调整大小 → 自动适应客户机（Autofit Guest）」。进入全屏后在 macOS「系统设置 → 显示器」核对分辨率。若桌面仍有黑边，试试「立即适应客户机（Fit Guest Now）」。安装阶段出现黑边属常见现象。
 - **让拖动和滚动更顺畅**　关闭 Autofit Guest，按屏幕比例选择较低的固定分辨率。全屏时拉伸客户机并保持宽高比。文字可能稍软，比例不同的屏幕可能仍有黑边。重新启用 Autofit Guest 即可恢复自适应。
@@ -174,14 +173,14 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 
 ## 账号与软件
 
-**下载应用**　VMware 默认使用 NAT。GPU 版安装完需先「完成安装并联网」。联网后可用 Safari 从开发者官网下载支持 Intel Mac 的软件。仅支持 Apple 芯片的应用无法在此运行。
+**下载应用**　VMware 默认使用 NAT。独立版安装完需在关机后点「完成安装」。联网后可用 Safari 从开发者官网下载支持 Intel Mac 的软件。仅支持 Apple 芯片的应用无法在此运行。
 
-**Apple 账号**　[OC4VM 安装指南](https://github.com/DrDonk/OC4VM/wiki/Installing-macOS) 要求跳过 Apple 账号，VMware 版请使用本地用户。GPU 试用版也尚未验证系统登录。如需 iCloud、App Store 或 iMessage，请使用受支持的 Mac。
+**Apple 账号**　[OC4VM 安装指南](https://github.com/DrDonk/OC4VM/wiki/Installing-macOS) 要求跳过 Apple 账号，VMware 版请使用本地用户。独立版也尚未验证系统登录。如需 iCloud、App Store 或 iMessage，请使用受支持的 Mac。
 
 <details>
 <summary><strong>在 macOS 内打开登录设置</strong></summary>
 
-在受支持的 Mac 上，打开「苹果菜单 → 系统设置」，点边栏顶部的「登录 Apple 账号」。也可在启动器点「登录说明 → 打开工具目录」，复制 [AppleAccount.command](AppleAccount.command) 到 Mac 后运行 `/bin/bash AppleAccount.command`。
+在受支持的 Mac 上，打开「苹果菜单 → 系统设置」，点边栏顶部的「登录 Apple 账号」。也可在独立版点「开发工具」或在 VMware 版点「登录说明 → 打开工具目录」，复制 [AppleAccount.command](AppleAccount.command) 到 Mac 后运行 `/bin/bash AppleAccount.command`。
 
 脚本只请求打开 Apple 系统设置。如果只看到设置主页，请手动选择登录入口。它不更改设备身份、不接收凭据，也无法保证 Apple 接受登录请求。**请勿在 Windows 启动器或终端输入 Apple 账号密码和验证码。** 参阅 [Apple 登录说明](https://support.apple.com/zh-cn/111001)。
 
@@ -222,16 +221,15 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 | --- | --- |
 | [Start.cmd](Start.cmd) | 用 [OC4VM 3.0.1](https://github.com/DrDonk/OC4VM/releases/tag/3.0.1) 和 VMware 全屏启动 Sequoia，首次创建会准备恢复盘 |
 | [Windowed.cmd](Windowed.cmd) | 在普通窗口打开同一台 VMware 虚拟机 |
-| [TryGPU.cmd](TryGPU.cmd) | 使用 QEMU 和 reims-vgpu 独立试用 Tahoe 26.4，先阅读 [GPU 指南](GPU.md) |
 
 <details>
 <summary><strong>默认文件位置和 VMware 配置</strong></summary>
 
-两个 EXE 都内置启动脚本、指南和工具。默认文件位置如下。
+两个 EXE 都内置指南和工具。默认文件位置如下。
 
 - VMware 配置　`%USERPROFILE%\Virtual Machines\Mac-Blue-Apple\macos.vmx`
 - 工具目录　`%LOCALAPPDATA%\Mac-Blue-Apple\Tools`
-- GPU 版数据　`%LOCALAPPDATA%\Mac-Blue-Apple\Reims`
+- 独立版数据　`%LOCALAPPDATA%\Mac-Blue-Apple\Standalone`
 
 | VMware 配置 | 默认值 |
 | --- | --- |
@@ -241,7 +239,7 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 | 系统盘 | SATA 0:0，500 GiB 稀疏磁盘，随写入增长 |
 | 恢复盘 | SATA 0:2，`sequoia.vmdk` |
 
-虚拟磁盘上限可能大于主机可用空间，快照也会占用磁盘。请留意 Windows 分区剩余空间。启动器每次把内置脚本写入新的本地目录，脚本结束后尝试清理。脚本不更改 Windows 安全设置，不修改 VMware 程序，不格式化物理磁盘。
+虚拟磁盘上限可能大于主机可用空间，快照也会占用磁盘。请留意 Windows 分区剩余空间。VMware 启动器每次把内置脚本写入新的本地目录，脚本结束后尝试清理。脚本不更改 Windows 安全设置，不修改 VMware 程序，不格式化物理磁盘。
 
 </details>
 
@@ -258,7 +256,7 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -VMDirectory 'D:\VMs\Sequoia' -NoLaunch
 ```
 
-GPU 版的检查、联网和管理参数见 [TryGPU.ps1](TryGPU.ps1) 和 [GPU 管理说明](GPU.md#管理和画质)。
+独立版的运行记录、数据目录和联网步骤见[故障排查](Standalone.md#故障排查)。
 
 </details>
 
@@ -296,37 +294,16 @@ GPU 版的检查、联网和管理参数见 [TryGPU.ps1](TryGPU.ps1) 和 [GPU �
 
 ## 构建与测试
 
-在 Windows 11 x64 的源码目录打开 Windows PowerShell。运行 [`.\Build.ps1`](Build.ps1) 会调用系统 .NET Framework C# 编译器，在 `downloads` 生成两个 EXE 和 SHA-256 清单。
-
-<details>
-<summary><strong>测试启动器、VMware 模板和 GPU 脚本</strong></summary>
-
-将 OC4VM 原版 ZIP 放在仓库根目录，然后执行以下命令。
+所需的 Python、GNU binutils、固定版本依赖和源码地址见[独立版构建指南](Standalone.md#构建)。在项目根目录打开 Windows PowerShell。首次构建可按以下命令获取组件、生成两个 EXE，并执行测试。
 
 ```powershell
-.\Build.ps1 -Test -OutputDirectory .\build
-.\tests\Test-Setup.ps1 -ZipPath .\oc4vm-3.0.1.zip
-.\tests\Test-GPU.ps1
+.\Build.ps1 -Fetch -Test -OutputDirectory .\build
 ```
 
-- [启动器测试](tests/Test-Launcher.cs) 打开界面、保存预览图，测试最小化、还原和关闭，核对内置文件与启动参数组合。
-- [VMware 测试](tests/Test-Setup.ps1) 读取真实模板，模拟 Apple 下载、QEMU、VMware 启动和主机检测。覆盖全屏与窗口参数、校验失败、磁盘比对、锁定、内存预警、恢复盘挂载、清理和重复运行。
-- [GPU 测试](tests/Test-GPU.ps1) 模拟 Windows 主机与 `reims-ctl` 的状态变化。传入 `-ZipPath` 指向上游发布包，可额外测试校验、解压和损坏检测。
+- [独立版测试](tests/Test-Standalone.cs) 覆盖组件解压及损坏检测、四个安装来源、显卡和刷新率、状态检查、下载失败和联网重试。状态变化由测试模拟。
+- [VMware 启动器测试](tests/Test-Launcher.cs) 核对图形界面、工具内容、屏幕适配命令和启动参数。将 OC4VM 原版 ZIP 放在仓库根目录可运行 `.\tests\Test-Setup.ps1 -ZipPath .\oc4vm-3.0.1.zip` 测试真实模板。
+- Linux 构建可在 PowerShell 7 加 `-MonoCompiler /path/to/mcs.exe`，需要 Mono、WinForms、libgdiplus 和带窗口管理器的图形环境。`bash tests/test-account.sh` 和 `bash tests/test-smooth.sh` 分别测试网络诊断和分辨率脚本。
 
-</details>
+这些自动测试不会启动 macOS。实际显示效果、帧率和稳定性需在有 WHPX 和 Vulkan 的目标 Windows 电脑上验证。
 
-<details>
-<summary><strong>在 Linux 上测试工具脚本和启动器</strong></summary>
-
-```bash
-bash tests/test-account.sh
-bash tests/test-smooth.sh
-```
-
-两项测试分别模拟网络响应、超时和异常，以及八种分辨率和工具报错。若要测试启动器，需准备 Mono、WinForms、libgdiplus 和运行窗口管理器的图形环境，在 PowerShell 7 的构建命令中加入 `-MonoCompiler /path/to/mcs.exe`。
-
-</details>
-
-这些测试不会启动虚拟机。实际帧率、稳定性和应用兼容性仍需在目标电脑上验证。
-
-<p align="center"><a href="#快速开始">返回快速开始 ↑</a> &nbsp;·&nbsp; <a href="GPU.md">GPU 试用指南</a></p>
+<p align="center"><a href="#快速开始">返回快速开始 ↑</a> &nbsp;·&nbsp; <a href="Standalone.md">独立版指南</a></p>

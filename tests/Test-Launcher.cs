@@ -83,11 +83,12 @@ class LauncherTest
     static void Main(string[] args)
     {
         string file = args[0];
-        bool gpu = file.EndsWith("-GPU.exe",StringComparison.Ordinal);
         var assembly = Assembly.LoadFrom(file);
-        Check(assembly.GetName().Version.Equals(new Version(1,1,4,0)), "launcher version");
+        Check(assembly.GetName().Version.Equals(new Version(2,0,0,0)), "launcher version");
         var type = assembly.GetType("Launcher",true);
-        string script = gpu ? "TryGPU.ps1" : "Setup.ps1";
+        string fit = (string)type.GetMethod("DisplayCommand").Invoke(null,new object[] {2560,1600});
+        Check(fit=="\"/Library/Application Support/VMware Tools/vmware-resolutionSet\" 2560 1600","native fit");
+        string script = "Setup.ps1";
         string root = Path.Combine(Path.GetTempPath(),"蓝色 [test] " + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         Application.EnableVisualStyles();
@@ -116,27 +117,23 @@ class LauncherTest
                     VerifyFile(file + ".png",file + ".restored.png");
                 var picker = view.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>())
                     .Single(b => b.AccessibleName == "显示模式");
-                var compat = view.Controls.OfType<Panel>().SelectMany(p => p.Controls.OfType<Button>())
-                    .SingleOrDefault(b => b.Text == "兼容启动");
-                Check(gpu ? compat != null && compat.Visible && compat.Enabled : compat == null, "GPU compat button");
                 Check(picker.Visible && picker.Enabled, "visible dropdown");
                 picker.PerformClick();
                 Application.DoEvents();
                 var menu = (ContextMenuStrip)type.GetProperty("ModeMenu").GetValue(view,null);
-                Check(menu != null && menu.Visible && menu.Items.Count == (gpu ? 6 : 2), "menu");
+                Check(menu != null && menu.Visible && menu.Items.Count == 2, "menu");
                 menu.Items[1].PerformClick();
                 Check((int)mode.GetValue(view,null) == 1, "selection");
                 menu.Close();
                 Application.DoEvents();
-                string[] expected = gpu ? new [] {"Keep","Native","Steady","High","Wide","Tall"} : new [] {""," -Windowed"};
-                string[] actions = gpu ? new [] {"Start","Compat","Check","Manage","Eject"} : new [] {"Start","Check"};
+                string[] expected = new [] {""," -Windowed"};
+                string[] actions = new [] {"Start","Check"};
                 foreach (string action in actions) {
                     for (int i=0; i<expected.Length; i++) {
                         mode.SetValue(view,i,null);
                         var ps = (ProcessStartInfo)type.GetMethod("Prepare").Invoke(view,new object[] {action,root});
                         string path = Path.Combine(root,script);
-                        string flags = gpu ? " -Action " + action + (action == "Start" || action == "Compat" ? " -DisplayMode " + expected[i] : "")
-                                           : (action == "Start" ? expected[i] : " -CheckOnly");
+                        string flags = (action == "Start" ? expected[i] : " -CheckOnly");
                         Check(ps.Arguments == "-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File \"" +
                             path + "\" -FromLauncher" + flags,"command " + ps.Arguments);
                         Check(!ps.UseShellExecute && !ps.CreateNoWindow && ps.WorkingDirectory == root, "console");
@@ -147,9 +144,9 @@ class LauncherTest
                 }
                 var tools = (string)type.GetMethod("ExportTools").Invoke(null,null);
                 Check(tools == (string)type.GetMethod("ExportTools").Invoke(null,null),"tool path");
-                foreach (string name in new [] {"AppleAccount.command","Terminal.command","FrameTest.html","README.md","GPU.md"})
+                foreach (string name in new [] {"AppleAccount.command","Terminal.command","FrameTest.html","README.md","Standalone.md"})
                     VerifyFile(Path.Combine(tools,name),name);
-                if (!gpu) VerifyFile(Path.Combine(tools,"Smooth.command"),"Smooth.command");
+                VerifyFile(Path.Combine(tools,"Smooth.command"),"Smooth.command");
                 minimize.PerformClick();
                 WaitForWindowState(view,FormWindowState.Minimized);
                 view.WindowState = FormWindowState.Normal;
