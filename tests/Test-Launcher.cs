@@ -79,12 +79,55 @@ class LauncherTest
         throw new Exception("Window state " + state + " requires a running window manager.");
     }
 
+    static void CheckDisplay(Type type, Form view, string file)
+    {
+        var plan = type.GetMethod("DisplaySizes");
+        Func<int,int,Size[]> sizes = (w,h) => (Size[])plan.Invoke(null,new object[] {w,h});
+        Check(sizes(2560,1600).SequenceEqual(new [] {new Size(2560,1600),new Size(1920,1200),new Size(1600,1000)}),"16:10");
+        Check(sizes(1920,1080).SequenceEqual(new [] {new Size(1920,1080),new Size(1600,900),new Size(1280,720)}),"16:9");
+        Check(sizes(3840,2160)[1] == new Size(1920,1080),"4K");
+        Check(sizes(1600,2560)[1] == new Size(1200,1920),"portrait");
+        Check(sizes(1280,720).Length == 1,"small screen");
+        foreach (Size s in new [] {new Size(3440,1440),new Size(2256,1504),new Size(1366,768)}) {
+            int last = s.Width + 1;
+            foreach (Size p in sizes(s.Width,s.Height)) {
+                Check(p.Width < last && p.Height <= s.Height && p.Height >= 720 &&
+                    Math.Abs((double)p.Width*s.Height/s.Width-p.Height) <= 1.0,"aspect or size");
+                last = p.Width;
+            }
+        }
+        var buttons = view.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>());
+        var open = buttons.Single(b=>b.Text.StartsWith("画质与流畅度"));
+        open.PerformClick();
+        var copy = buttons.Single(b=>b.Text=="复制终端命令");
+        var pane = copy.Parent;
+        var native = buttons.Single(b=>b.Text.StartsWith("清晰"));
+        Check(copy.Visible && native.CanSelect && !open.Visible,"display page");
+        Preview(view,file + ".display.png");
+        if (Environment.GetEnvironmentVariable("MBA_ISOLATED_XVFB") == "1") {
+            var bounds = Screen.FromControl(view).Bounds;
+            var choices = sizes(bounds.Width,bounds.Height);
+            var selected = choices[Math.Min(1,choices.Length-1)];
+            copy.PerformClick();
+            Check(Clipboard.GetText() == type.GetMethod("DisplayCommand").Invoke(null,
+                new object[] {selected.Width,selected.Height}).ToString() +
+                " && /usr/bin/open 'x-apple.systempreferences:com.apple.Accessibility-Settings.extension'","balanced command");
+            pane.Controls.OfType<CheckBox>().Single().Checked = false;
+            native.PerformClick();
+            copy.PerformClick();
+            Check(Clipboard.GetText() == type.GetMethod("DisplayCommand").Invoke(null,
+                new object[] {bounds.Width,bounds.Height}).ToString(),"resolution only");
+        }
+        pane.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("返回")).PerformClick();
+        Check(open.Visible && !copy.Visible,"exit display page");
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
         string file = args[0];
         var assembly = Assembly.LoadFrom(file);
-        Check(assembly.GetName().Version.Equals(new Version(2,0,0,0)), "launcher version");
+        Check(assembly.GetName().Version.Equals(new Version(2,1,0,0)), "launcher version");
         var type = assembly.GetType("Launcher",true);
         string fit = (string)type.GetMethod("DisplayCommand").Invoke(null,new object[] {2560,1600});
         Check(fit=="\"/Library/Application Support/VMware Tools/vmware-resolutionSet\" 2560 1600","native fit");
@@ -96,6 +139,9 @@ class LauncherTest
         try {
             using (var view = (Form)Activator.CreateInstance(type)) {
                 CheckSeal(view);
+                // Keep native hover colours out of before/after snapshots.
+                if (Environment.GetEnvironmentVariable("MBA_ISOLATED_XVFB") == "1")
+                    Cursor.Position = new Point(1,1);
                 view.Show();
                 Check(view.FormBorderStyle == FormBorderStyle.None && view.Size == view.ClientSize,
                       "no native title bar or frame");
@@ -106,6 +152,7 @@ class LauncherTest
                 Check(minimize.Right <= close.Left && view.ClientRectangle.Contains(close.Bounds)
                     && view.ClientRectangle.Contains(minimize.Bounds), "window buttons fit");
                 Preview(view,file + ".png");
+                CheckDisplay(type,view,file);
                 var mode = type.GetProperty("ModeIndex");
                 Check((int)mode.GetValue(view,null) == 0,"initial mode");
                 type.GetMethod("ShowAccount").Invoke(view,new object[] { true });

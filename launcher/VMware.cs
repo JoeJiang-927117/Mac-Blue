@@ -56,14 +56,20 @@ internal sealed partial class Launcher
         menu.Show(mode,new Point(0,mode.Height));
     }
 
-    public void ShowAccount(bool show)
+    void ShowPage(Panel page)
     {
         foreach (Control c in Controls)
-            if (c != account && c.Top >= account.Top) c.Visible = !show;
-        account.Visible = show;
-        if (show) { account.BringToFront(); account.SelectNextControl(null,true,true,true,true); }
-        else mode.Focus();
+            if (c.Top >= account.Top)
+                c.Visible = c == page || (page == null && c != account && c != display);
+        if (page == null) mode.Focus();
+        else { page.BringToFront(); page.SelectNextControl(null,true,true,true,true); }
     }
+
+    public void ShowAccount(bool show)
+    {
+        ShowPage(show ? account : null);
+    }
+
     public ProcessStartInfo Prepare(string operation, string dir)
     {
         string flags;
@@ -132,21 +138,6 @@ internal sealed partial class Launcher
             height.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    void FitScreen()
-    {
-        var bounds = Screen.FromControl(this).Bounds;
-        string command = DisplayCommand(bounds.Width,bounds.Height);
-        string description = "此屏幕为 " + bounds.Width + " × " + bounds.Height +
-            "。请把启动器拖到虚拟机所在的显示器再使用。\r\n\r\n" +
-            "先收起全屏工具栏，试用「查看 → 立即适应客户机」。若仍有黑边，关闭自动适应客户机，在已安装 VMware Tools 的 Mac 终端运行以下命令。\r\n\r\n" +
-            command + "\r\n\r\n要复制这条命令到 Windows 剪贴板吗？不会自动运行。";
-        if (MessageBox.Show(this,description,"贴合屏幕",MessageBoxButtons.YesNo,
-                MessageBoxIcon.Information) == DialogResult.Yes) {
-            Clipboard.SetText(command);
-            status.Text = "已复制。请在 Mac 终端中粘贴执行。";
-        }
-    }
-
     void BuildControls()
     {
         controls = new Panel { Bounds = new Rectangle(451,145,426,213) };
@@ -164,7 +155,7 @@ internal sealed partial class Launcher
         Caption(controls,Note,0,86,426,31,9.5f,Palette.Soft);
         ActionButton(controls,"启动 macOS",0,125,251,50,Finish.Launch,delegate { Run("Start"); });
         ActionButton(controls,"环境检查",264,125,162,50,Finish.Outline,delegate { Run("Check"); });
-        ActionButton(controls,"贴合屏幕",35,181,140,32,Finish.Link,delegate { FitScreen(); });
+        ActionButton(controls,"画质与流畅度   ›",15,181,166,32,Finish.Link,delegate { ShowDisplay(); });
         ActionButton(controls,"Workstation  安装指引   ↗",179,181,220,32,Finish.Link,
             delegate { Open("https://knowledge.broadcom.com/external/article/368667/"); });
         Controls.Add(new Ornament { Bounds = new Rectangle(451,369,426,18) });
@@ -189,6 +180,7 @@ internal sealed partial class Launcher
         ActionButton(account,"打开工具目录",13,372,251,50,Finish.Launch,delegate { Open(ExportTools()); });
         ActionButton(account,"返回",277,372,162,50,Finish.Outline,delegate { ShowAccount(false); });
 
+        BuildDisplay();
         timer.Interval = 500;
         timer.Tick += delegate { Poll(); };
     }

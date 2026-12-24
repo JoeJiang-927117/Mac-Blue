@@ -14,6 +14,9 @@ h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1px;margin:24px 0 0}
 p{color:#567;font-size:14px;margin:6px 0 18px}
 button{border:0;background:#164fda;color:white;padding:12px 23px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 button:hover{background:#143d9a}
+select{color:inherit;font:inherit;border:1px solid #acbcd5;padding:9px 12px;border-radius:10px;background:white}
+.manual .panel{overflow-y:auto;overscroll-behavior:contain;transform:translateX(-50%);height:90%;top:5%}
+.manual .sample{font-family:ui-monospace,monospace}
 .scene{height:clamp(200px,37vh,400px);position:relative;overflow:hidden;border-radius:22px;background:radial-gradient(ellipse at 24% 140%,#7ceedb,transparent 64%),radial-gradient(ellipse at 90% 0,#b6a2fc,transparent 56%),#275bdd;margin:22px 0}
 .panel{position:absolute;width:min(65%,470px);height:80%;top:10%;left:50%;margin-left:0;transform:translateX(-50%);overflow:hidden;background:#fafbff;border:1px solid white;border-radius:16px;box-shadow:0 17px 44px #0c214e42}
 .sample{height:60px;flex-wrap:nowrap;justify-content:start;padding:0 8%;border-bottom:1px solid #dfe6f0;font-size:14px;white-space:nowrap}
@@ -27,7 +30,19 @@ output{display:block;font-size:clamp(20px,4vw,32px);font-weight:650;color:#13224
 footer{font-size:14px;color:#4f5f79;margin:18px 0}
 #status{font-weight:600;color:#1746a9}
 #history{list-style:none;padding:0;color:#456;font-size:14px}
+.ruler{display:inline-block;width:70px;height:13px;vertical-align:middle;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 2px)}
 li{border-top:1px solid #d8dfec;padding:10px 0;font-variant-numeric:tabular-nums}
+@media(prefers-color-scheme:dark){
+  body{background:#0f1423;color:#f7eedc;color-scheme:dark}
+  header,li{border-color:#5b5552}
+  b,output,#status{color:#e7c38d}
+  .stats div,select{background:#192034;color:#f7eedc;border-color:#5b5552}
+  .panel{background:#111c32;color:#f7eedc;border-color:#5d6780}
+  .sample{border-color:#32405b}
+  .sample span{color:#bbcae1}
+  p,footer,header,#history{color:#b3bcd0}
+  button{background:#e7c38d;color:#0f1423}button:hover{background:#f7eedc}
+}
 @media(max-width:620px){.stats div{padding:10px;font-size:12px}.sample span{display:none}.stats{gap:5px}}
 </style>
 </head>
@@ -35,17 +50,19 @@ li{border-top:1px solid #d8dfec;padding:10px 0;font-variant-numeric:tabular-nums
 <main>
 <header><b>Mac-Blue-Apple</b><span id="size"></span></header>
 <h1>滚动与窗口移动测试</h1>
-<p>在相同浏览器、缩放和分辨率下对比。预热 1 秒，采样 10 秒。请保持本页在前台。</p>
-<div class="controls"><span role="status" id="status">准备就绪</span><button id="start">开始测试</button></div>
-<div class="scene" aria-hidden="true">
+<p>预热 1 秒，采样 10 秒。请保持页面在前台。对比小字与细线时，浏览器缩放设为 100%　<span class="ruler"></span></p>
+<div class="controls">
+<select id="mode" aria-label="测试方式"><option value="auto">模拟窗口移动</option><option value="wheel">手动滚动列表</option></select>
+<span role="status" id="status">准备就绪</span><button id="start">开始测试</button></div>
+<div class="scene">
 <div class="panel"><div id="rows"></div></div><div class="progress"></div>
 </div>
 <section class="stats">
-<div>平均回调次数 / 秒<output id="rate">—</output></div>
+<div><span id="firstMetric">平均回调次数 / 秒</span><output id="rate">—</output></div>
 <div>P95 间隔 · ms<output id="p95">—</output></div>
 <div>超过 50 ms 的间隔<output id="slow">—</output></div>
 </section>
-<footer>这里记录浏览器的动画回调间隔。P95 表示 95% 的间隔不超过这个值，越小通常越平稳。实际屏幕帧率、输入延时和 Metal 性能需另行测量。</footer>
+<footer>手动模式请在列表内用滚轮或触控板来回滚动。滚动等待从浏览器记录滚轮事件计到下一次动画回调，每帧取最早的一次事件。间隔统计基于整个采样期的动画回调。P95 越低通常越平稳。这里测不到实际屏幕帧率或端到端延迟。</footer>
 <ul id="history"></ul>
 </main>
 <script>
@@ -55,23 +72,48 @@ const colors = ["#5588ff","#50bba8","#f6ac56","#9677e8"];
 for (let i=0;i<32;i++) {
   const row = document.createElement("div");
   row.className = "sample";
-  row.innerHTML = '<i style="background:'+colors[i%4]+'"></i>第 '+String(i+1).padStart(2,"0")+' 项<span>本地样本</span>';
+  row.innerHTML = '<i style="background:'+colors[i%4]+'"></i>第 '+String(i+1).padStart(2,"0")+' 项<span>Terminal　Il1 O0　细线</span>';
   rows.append(row);
 }
 function screenLabel() {
   return '视口 ' + innerWidth + ' × ' + innerHeight + '  ·  像素比 ' + devicePixelRatio;
 }
+function p95(values) {
+  const sorted = values.slice().sort((a,b)=>a-b);
+  return sorted[Math.ceil(sorted.length*0.95)-1].toFixed(1);
+}
 function stats(intervals) {
-  const sorted = intervals.slice().sort((a,b)=>a-b);
   return [
     (1000*intervals.length/intervals.reduce((s,v)=>s+v,0)).toFixed(1),
-    sorted[Math.ceil(sorted.length*0.95)-1].toFixed(1),
+    p95(intervals),
     intervals.filter(v=>v>50).length
   ];
 }
 let active = false, handle, first, previous, start, intervals, label;
+let manual = false, wheelAt, waits;
+function clearStats() {
+  ["rate","p95","slow"].forEach(id=>el(id).textContent="—");
+}
+function setMode() {
+  manual = el("mode").value === "wheel";
+  document.querySelector(".scene").classList.toggle("manual",manual);
+  panel.style.transform = rows.style.transform = "";
+  panel.scrollTop = 0;
+  el("firstMetric").textContent = manual ? "滚动等待 P95 · ms" : "平均回调次数 / 秒";
+  el("status").textContent = manual ? "开始后在列表内滚动" : "准备就绪";
+  bar.style.transform = "scaleX(0)";
+  clearStats();
+}
+el("mode").onchange = setMode;
+panel.addEventListener("wheel",event=>{
+  if (!active || !manual || previous === undefined || wheelAt !== undefined ||
+      event.ctrlKey || !event.deltaY) return;
+  // Ignore zero and incompatible (e.g. Unix epoch) timestamps.
+  if (event.timeStamp >= start && event.timeStamp <= performance.now()) wheelAt = event.timeStamp;
+},{passive:true});
 function stop(message) {
   active = false;
+  el("mode").disabled = false;
   cancelAnimationFrame(handle);
   el("start").textContent = "重新测试";
   el("status").textContent = message;
@@ -81,21 +123,29 @@ function step(t) {
   if (!active) return;
   if (first === undefined) first = t;
   const dt = t-first;
-  const x = Math.sin(dt * Math.PI / 2000)*18;
-  panel.style.transform = "translateX("+(-50+x)+"%)";
-  rows.style.transform = "translateY("+(-735*(1-Math.cos(dt*Math.PI/2400)))+"px)";
+  if (!manual) {
+    const x = Math.sin(dt * Math.PI / 2000)*18;
+    panel.style.transform = "translateX("+(-50+x)+"%)";
+    rows.style.transform = "translateY("+(-735*(1-Math.cos(dt*Math.PI/2400)))+"px)";
+  } else if (wheelAt !== undefined) {
+    waits.push(performance.now()-wheelAt);
+    wheelAt = undefined;
+  }
   if (dt >= 1000) {
     if (previous === undefined) {
       start = t;
-      el("status").textContent = "采样中，请勿切换标签页";
+      el("status").textContent = manual ? "采样中，在列表内来回滚动" : "采样中，请勿切换标签页";
     } else if (t>previous) intervals.push(t-previous);
     previous = t;
     bar.style.transform = "scaleX("+Math.min(1,(t-start)/10000)+")";
     if (t-start>=10000) {
+      if (manual && waits.length < 20) return stop("滚动样本不足 20 组，请重测");
       const values = stats(intervals);
+      if (manual) values[0] = p95(waits);
       ["rate","p95","slow"].forEach((id,i)=>el(id).textContent=values[i]);
       const row = document.createElement("li");
-      row.textContent = label+"  ·  "+values[0]+" 次/秒  ·  P95 "+values[1]+" ms  ·  长间隔 "+values[2]+" 次";
+      const metric = manual ? "滚动等待 P95 "+values[0]+" ms（"+waits.length+" 组）" : "自动移动 "+values[0]+" 次/秒";
+      row.textContent = label+"  ·  "+metric+"  ·  间隔 P95 "+values[1]+" ms  ·  长间隔 "+values[2]+" 次";
       el("history").prepend(row);
       return stop("测试完成");
     }
@@ -103,16 +153,19 @@ function step(t) {
   handle = requestAnimationFrame(step);
 }
 el("size").textContent = screenLabel();
+setMode();
 el("start").onclick = () => {
   if (active) return stop("已取消，本轮未计入结果");
   active = true;
+  el("mode").disabled = true;
   label = screenLabel();
-  first = previous = undefined;
+  first = previous = wheelAt = undefined;
+  waits = [];
   intervals = [];
   el("start").textContent = "停止";
   el("status").textContent = "预热中…";
   bar.style.transform = "scaleX(0)";
-  ["rate","p95","slow"].forEach(id=>el(id).textContent="—");
+  clearStats();
   handle = requestAnimationFrame(step);
 };
 document.addEventListener("visibilitychange",()=>{if(document.hidden && active) stop("页面离开前台，请重测");});

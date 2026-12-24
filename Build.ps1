@@ -6,6 +6,7 @@ param(
     [switch]$Test,
     [switch]$Fetch,
     [switch]$UsePacked,
+    [switch]$VMwareOnly,
     [string]$Strip = 'strip'
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +27,7 @@ function Invoke-Compiler([string[]]$Options) {
 }
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    if (!$UsePacked) {
+    if (!$VMwareOnly -and !$UsePacked) {
         $pack = @('standalone/pack.py','--strip',$Strip)
         if ($Fetch) { $pack += '--fetch' }
         & python @pack
@@ -35,6 +36,12 @@ try {
     $sums = foreach ($edition in 'Standalone','VMware') {
         $name = if ($edition -eq 'Standalone') { 'MacBlue.exe' } else { 'MacBlue-VMware.exe' }
         $outFile = Join-Path $dest $name
+        if ($VMwareOnly -and $edition -eq 'Standalone') {
+            if (Test-Path -LiteralPath $outFile -PathType Leaf) {
+                (Get-FileHash -LiteralPath $outFile -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $name
+            }
+            continue
+        }
         $options = @('-target:winexe',"-out:$outFile",'-win32icon:launcher/Blue.ico',
                      '-resource:launcher/Blue.png,Blue.png','-resource:launcher/Nocturne.png,Nocturne.png')
         $resources = @('FrameTest.html','Standalone.md','Terminal.command','AppleAccount.command')
@@ -46,7 +53,7 @@ try {
             $testClass = 'Test-Standalone'
             $testOptions += "-r:$outFile"
         } else {
-            $options += 'launcher/VMware.cs'
+            $options += '-define:VMWARE','launcher/VMware.cs','launcher/Display.cs'
             $resources += 'Setup.ps1','Smooth.command','README.md'
             $testClass = 'Test-Launcher'
         }

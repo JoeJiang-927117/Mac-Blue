@@ -1,7 +1,7 @@
 # ![Mac Blue Apple · Windows 11 · Intel x64](docs/assets/masthead.svg)
 
 <p align="center">
-  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; v2.0.0
+  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; 独立版 2.0.0 &nbsp;·&nbsp; VMware 版 2.1.0
 </p>
 
 <p align="center">
@@ -51,6 +51,15 @@
 1. 先正常关闭其他虚拟机，确认 Windows 虚拟机监控程序平台已启用，主机有 Vulkan 显卡驱动。建议至少 16 GB 内存，系统盘预留 80 GiB。
 2. 双击 EXE，点「环境检查」。通过后选择「Tahoe 当前版」在线恢复和「智能全屏」，点「启动 macOS」。若有黑边，关机后选「原生全屏」。指定 26.4 和本地介质请看[独立版指南](Standalone.md)。
 3. 首次安装请按[新盘初始化步骤](Standalone.md#安装与再次启动)操作。进入桌面后正常关机，点「完成安装」弹盘并联网。下次用同一来源直接启动。
+
+<details>
+<summary><strong>找不到 Tahoe 26.4，为什么还可以选「当前版」？</strong></summary>
+
+「当前版」经 Apple 在线恢复安装可用的 Tahoe，小版本由 Apple 决定。「Tahoe 26.4」会[明确指定 26.4](standalone/Machine.cs)，需要 Apple 软件更新目录仍列出完整安装包。下载失败时不会自动替换版本。
+
+[SOFA 历史清单](https://github.com/macadmins/sofa/blob/ef7c949f26b822de2cc052cd4674e13589a74986/v1/macos_data_feed.json#L14744-L14753)记录了 26.4 的构建号 `25E246`、产品编号 `122-10756` 和约 18.25 GB 的安装包。历史记录不能证明今天仍可下载。安装后在 macOS 终端运行 `sw_vers` 核对版本和构建号。
+
+</details>
 
 **已有 Sequoia**　独立版新建 Tahoe 虚拟机，不能直接加速 Sequoia。要继续使用原系统，保留 VMware，打开 `MacBlue-VMware.exe`。在虚拟机窗口按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Enter</kbd> 切换全屏。请一次只开一台虚拟机。
 
@@ -130,14 +139,29 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 
 ### VMware 显示设置
 
-**全屏上下有黑边**　点击 VMware 全屏工具栏左侧的图钉取消固定，移开鼠标。启用自动适应客户机，再点「立即适应客户机」。若仍有黑边，把 VMware 版启动器拖到目标屏幕，点「贴合屏幕」。确认复制命令后，关闭自动适应，在已安装 VMware Tools 的 Mac 终端粘贴执行。重新启用自动适应即可恢复。
+**已经进入 Sequoia 桌面，滚动或切换窗口时卡顿？** 打开 [VMware 版 2.1](downloads/MacBlue-VMware.exe) 的「画质与流畅度」。可以在虚拟机运行时使用，无需再点「启动 macOS」。下列步骤需要 VMware Tools，安装方法见下方。
 
-**透明度与动画**　macOS「辅助功能 → 显示」中，关闭「增强对比度」和「降低透明度」恢复系统半透明效果，开启「降低透明度」让菜单栏和 Dock 更实。关闭「减弱动态效果」，在「桌面与程序坞」选择「神奇效果」尝试神灯动画。VMware Tools 不提供 Metal 加速。
+1. 将启动器拖到虚拟机所在的显示器，确认 Windows 使用推荐分辨率。启动器读取当前输出像素，读取失败时显示估算值。多屏环境下，换屏后请重新打开此页。
+2. 在 VMware「查看 → 自动调整大小」里取消「自动适应客户机」。先选 **均衡**，点击「复制终端命令」。在 Mac 的「应用程序 → 实用工具 → 终端」选「编辑 → 粘贴」并回车。核对输出中的 `Effective resolution` 与所选尺寸是否一致。若不一致，试另一档，或重新启用自动适应。
+3. 默认勾选「同时打开辅助功能」。在 Mac「辅助功能 → 显示」中试开「减弱动态效果」，比较切换窗口的体感。只想改分辨率时先取消勾选。若设置没有自动打开，可从苹果菜单进入系统设置。**命令只调用 VMware Tools 和可选的系统设置入口**，不自动改动画、透明度、Dock 动效或虚拟机配置。
+4. **恢复**　在 VMware 重新启用「自动适应客户机」，再点「立即适应客户机」。在 macOS 把手动调整的「减弱动态效果」复原即可。
 
-完全关机并拍摄快照后再启动。在访达按 <kbd>⇧</kbd> + <kbd>⌘</kbd> + <kbd>G</kbd>，前往 `/Volumes/OPENCORE/OC4VM/iso/`。确认来源可信后打开 `darwin.iso`，安装 **VMware Tools** 并重启 macOS。若找不到该卷，可把可信的 `darwin.iso` 接入 VMware 的 CD/DVD，在访达「前往 → 电脑」打开 VMware Tools。独立版请跳过这些步骤和 `Smooth.command`。
+| 档位 | Windows 输出为 2560×1600 时 | 相对原尺寸的每帧像素量 |
+| --- | --- | --- |
+| 清晰 | 2560×1600，适合终端小字 | 100% |
+| 均衡 | 1920×1200，先用这档比较滚动 | 约 56% |
+| 轻量 | 1600×1000，优先减轻绘制负担 | 约 39% |
 
-- **看清代码和小字**　打开 VMware「查看 → 自动调整大小 → 自动适应客户机（Autofit Guest）」。进入全屏后在 macOS「系统设置 → 显示器」核对分辨率。若桌面仍有黑边，试试「立即适应客户机（Fit Guest Now）」。安装阶段出现黑边属常见现象。
-- **让拖动和滚动更顺畅**　关闭 Autofit Guest，按屏幕比例选择较低的固定分辨率。全屏时拉伸客户机并保持宽高比。文字可能稍软，比例不同的屏幕可能仍有黑边。重新启用 Autofit Guest 即可恢复自适应。
+实际档位按屏幕比例取整，小屏可能只显示一两档。像素数无法直接换算成帧率。**清晰度优先**时用原大小窗口或「清晰」全屏，关闭拉伸。降低分辨率后想铺满屏幕，可选择等比拉伸，小字可能变软。全屏上下有黑边时，取消固定 VMware 顶部工具栏，把鼠标移开。
+
+<details>
+<summary><strong>安装 VMware Tools，保留透明效果与神灯动画</strong></summary>
+
+若已能自动调整分辨率，通常无需重装。首次安装前请正常关机并拍摄快照。启动后在访达「前往 → 前往文件夹」输入 `/Volumes/OPENCORE/OC4VM/iso/`。确认来源可信后打开 `darwin.iso`，安装 **VMware Tools** 并重启 macOS。若找不到该卷，可把可信的 `darwin.iso` 接入 VMware 的 CD/DVD，在访达「前往 → 电脑」打开 VMware Tools。独立版请跳过这些步骤和 `Smooth.command`。
+
+在「辅助功能 → 显示」关闭「增强对比度」和「降低透明度」可恢复系统半透明效果。若要尝试神灯动画，关闭「减弱动态效果」，在「桌面与程序坞」选择「神奇效果」。VMware Tools 不提供 Metal 加速，部分效果可能仍不可用。
+
+</details>
 
 <details>
 <summary><strong>按屏幕比例选择固定分辨率</strong></summary>
@@ -149,7 +173,7 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 | 高清 | 1920×1080 | 1920×1200 |
 | 超清 | 2560×1440 | 2560×1600 |
 
-双击 [Smooth.command](Smooth.command)，按菜单选 `1` 到 `8`，直接回车选 1600×900，输入 `q` 取消。也可在终端指定尺寸，宽和高之间用小写 `x`。
+如果无法跨系统粘贴，把 [Smooth.command](Smooth.command) 复制到 Mac，在终端运行 `/bin/bash Smooth.command`。按菜单选 `1` 到 `8`，另有 `9` 和 `10` 对应 1440×810 和 1440×900。输入 `m` 仅打开辅助功能，直接回车或输入 `q` 取消。也可在终端指定尺寸，宽和高之间用小写 `x`。
 
 ```bash
 /bin/bash Smooth.command 1600x900
@@ -163,11 +187,12 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 <summary><strong>降低内存和动画负载，比较调整前后的流畅度</strong></summary>
 
 - **Windows**　接通电源，优先使用 SSD，关闭暂时不用的大型应用。启动 8 GiB 的虚拟机前，建议让主机有约 10 GiB 可用内存。旧虚拟机可在关机后按 [OC4VM 建议](https://github.com/DrDonk/OC4VM/wiki/CPUs-and-Cores)，将处理器设为 2 个、每个 2 核。
-- **macOS**　在「系统设置 → 辅助功能 → 显示」打开「减弱动态效果」和「降低透明度」，使用静态壁纸，在「桌面与程序坞」把最小化效果改成「缩放」。这些调整可以随时撤销，无法补足 Metal 加速。
-- **对比测试**　等首次索引结束，在虚拟机内用浏览器打开本地 [FrameTest.html](FrameTest.html)。固定浏览器、缩放比例和窗口大小，每种分辨率各测三轮。页面预热 1 秒，采样 10 秒。P95 间隔越低、超过 50 ms 的次数越少，通常越平稳。数据只保留在当前页面。
+- **macOS**　试用静态壁纸，先只开「减弱动态效果」。如果愿意牺牲部分视觉效果，可再试「降低透明度」或把最小化改为「缩放」。每次只改一项。
+- **对比测试**　等首次索引结束，在虚拟机内用浏览器打开 [FrameTest.html](FrameTest.html)。同一浏览器、100% 缩放，尽量保持窗口相同。清晰、均衡各测三轮，比较小字、细线、P95 间隔和超过 50 ms 的次数。预热 1 秒，采样 10 秒，数据只保留在当前页面。
+- **手动滚动列表**　测试时在列表内用滚轮或触控板来回滚动。每帧取最早的滚轮事件，统计从浏览器事件时间戳到下一次动画回调的等待时间，至少采到 20 组才显示 P95。用相同手势对比，两项 P95 越低通常越好。自动模式只模拟页面里的窗口移动。
 - **实际体验**　连续滚动同一网页、拖动访达窗口并切换应用。使用 30 分钟后做两次正常关机和开机，检查是否卡死、异常重启或出现磁盘错误。若磁盘长时间满载且可用内存低，先关闭宿主应用。若只在高分辨率下卡顿，先降分辨率。
 
-浏览器测到的是动画回调间隔，受刷新率、节能策略和前台状态影响。它无法测出显示器的实际帧率。
+浏览器结果受刷新率、节能策略和前台状态影响，无法测出实际屏幕帧率、系统窗口切换速度或从触控板到屏幕的完整延迟。
 
 </details>
 
@@ -294,6 +319,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -VMDir
 
 ## 构建与测试
 
+只构建 VMware 版时可用 `.\Build.ps1 -VMwareOnly -Test -OutputDirectory .\build`，无需下载独立版组件。
+
 所需的 Python、GNU binutils、固定版本依赖和源码地址见[独立版构建指南](Standalone.md#构建)。在项目根目录打开 Windows PowerShell。首次构建可按以下命令获取组件、生成两个 EXE，并执行测试。
 
 ```powershell
@@ -302,8 +329,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -VMDir
 
 - [独立版测试](tests/Test-Standalone.cs) 覆盖组件解压及损坏检测、四个安装来源、显卡和刷新率、状态检查、下载失败和联网重试。状态变化由测试模拟。
 - [VMware 启动器测试](tests/Test-Launcher.cs) 核对图形界面、工具内容、屏幕适配命令和启动参数。将 OC4VM 原版 ZIP 放在仓库根目录可运行 `.\tests\Test-Setup.ps1 -ZipPath .\oc4vm-3.0.1.zip` 测试真实模板。
+- 安装 Python Playwright 和 Chromium 后，运行 `python tests/test-frame.py` 检查页面统计、取消、尺寸变化和滚轮采样。
 - Linux 构建可在 PowerShell 7 加 `-MonoCompiler /path/to/mcs.exe`，需要 Mono、WinForms、libgdiplus 和带窗口管理器的图形环境。`bash tests/test-account.sh` 和 `bash tests/test-smooth.sh` 分别测试网络诊断和分辨率脚本。
 
-这些自动测试不会启动 macOS。实际显示效果、帧率和稳定性需在有 WHPX 和 Vulkan 的目标 Windows 电脑上验证。
+这些自动测试不会启动 macOS。实际显示效果、帧率和稳定性需在目标 Windows 电脑上验证。独立版另需 WHPX 和 Vulkan。
 
 <p align="center"><a href="#快速开始">返回快速开始 ↑</a> &nbsp;·&nbsp; <a href="Standalone.md">独立版指南</a></p>

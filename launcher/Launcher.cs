@@ -10,7 +10,11 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Mac Blue Apple")]
 [assembly: AssemblyDescription("Windows launcher for Mac-Blue-Apple")]
+#if VMWARE
+[assembly: AssemblyVersion("2.1.0.0")]
+#else
 [assembly: AssemblyVersion("2.0.0.0")]
+#endif
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Test-Standalone")]
 
 internal sealed partial class Launcher : Form
