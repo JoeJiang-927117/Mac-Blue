@@ -1,10 +1,11 @@
-# Mac Blue Apple 独立版
+# Mac Blue Apple 独立版（Tahoe 26.7.5 + Vulkan 硬件加速）
 
-[下载 MacBlue.exe](downloads/MacBlue.exe) · [核对 SHA-256](downloads/SHA256SUMS) · [全屏与画质](#全屏与画质) · [故障排查](#故障排查) · [构建](#构建)
+[下载 MacBlue.exe](downloads/MacBlue.exe) · [自定义盘符脚本 Tahoe.cmd](Tahoe.cmd) · [核对 SHA-256](downloads/SHA256SUMS) · [实机调优与避坑](#实机调优与避坑指南) · [故障排查](#故障排查) · [构建](#构建)
 
-Windows 11 x64 的单文件启动器。保留现有的 Sequoia 虚拟机，另建一台 Tahoe 虚拟机。Windows 端不需要安装 VMware、VMware Tools、PowerShell 模块或全局 QEMU。Windows 虚拟机监控程序平台（WHPX）和厂商 Vulkan 显卡驱动仍需在主机上就绪。macOS 另行安装。
+Windows 11 x64 的单文件启动器（内置 `reims-vgpu 2026-12-22`、`QEMU 11.1.90`、`reims-ctl`、`reims-util`、`OpenCore 1.0.8` 与 `OVMF`）。无需安装 VMware、VMware Tools 或全局 QEMU。宿主机仅需就绪 **Windows 虚拟机监控程序平台（WHPX）** 与显卡厂商 **Vulkan 驱动**。macOS 系统在线从 Apple 官方服务器恢复安装。
 
-> [Apple 的软件许可](https://www.apple.com/legal/sla/)将 macOS 虚拟化限定在符合许可条件的 Apple 品牌硬件上。请在使用前确认许可。图形驱动为第三方 Beta，x86-64 客户机需要 **Tahoe 26.4 或更新版本**。不能用于原来的 Sequoia 15。请单独备份数据。系统登录、iCloud、App Store、受保护视频和原生 Mac 的图形表现均未验证。
+> **2026-12-26 实机验证记录**：已在 **华硕天选 6 Pro（`FX608JMR`，i7-14650HX + RTX 5060 Laptop 8 GB + 16 GB RAM，Windows 11 x64）** 上完成 **macOS Tahoe 26.7.5（`25G450`）** 全流程实机安装、独显直连 120 Hz 无边框全屏渲染、微信 / Safari / App Store 运行验证。  
+> [Apple 的软件许可](https://www.apple.com/legal/sla/)将 macOS 虚拟化限定在符合许可条件的 Apple 品牌硬件上。第三方图形驱动为 Beta，x86-64 客户机需要 **Tahoe 26.4 或更新版本**（实测 Apple 官方目录已下架 26.4，请直接选择「Tahoe 当前版」装 26.7.5）。不建议登录存有重要数据的主力 Apple ID。
 
 ## 第一次打开
 
@@ -53,6 +54,50 @@ sh /Volumes/Installer/install-macos.sh
 - 航拍壁纸通常在锁屏和屏幕保护程序播放，桌面显示静止画面。随时段切换的动态壁纸也不会持续播放视频。
 - [图形驱动已知问题](https://github.com/steelbrain/reims-vgpu/blob/2026-12-22.6f5b0c8/docs/known-issues.md) 包括部分 GPU、4K 解码、音画同步和触控板滚动。此版不提供 HDR 输出。
 
+## 实机调优与避坑指南
+
+以下全部来自真实 Windows 11 + RTX 5060 游戏本上的安装与调试经验：
+
+### 1. 不占 C 盘部署（命令行脚本）
+`MacBlue.exe` 默认将虚拟盘保存在 C 盘 `%LOCALAPPDATA%\Mac-Blue-Apple\Standalone\data\vms`。若想将虚拟磁盘（装完初始约占 35 GB）放到 **E 盘或 D 盘**，可使用仓库根目录的 [Tahoe.cmd](Tahoe.cmd) / [Tahoe-Setup.ps1](Tahoe-Setup.ps1)：
+
+```powershell
+# 1. 环境与显卡检查
+.\Tahoe.cmd -Action Check
+
+# 2. 在 E 盘创建 6 核 / 8G 内存 / 128G 动态盘的 Tahoe 26.7.5 虚拟机并启动安装
+.\Tahoe.cmd -Action Setup -VMDir "E:\Virtual Machines\tahoe" -Cpus 6 -Memory 8G -Gpu 1 -CreateDesktopShortcut
+
+# 3. 首次进桌面并正常关机后：一键弹盘、清理 2.7 GB 残留 installer.img、切 120 Hz 无边框全屏并建桌面快捷方式
+.\Tahoe.cmd -Action Finish -DisplayMode Fullscreen120
+
+# 可选：若 120 Hz 偶发顿挫，可切 60 Hz；若混合显卡模式卡顿，可切核显 (-Gpu 2)
+.\Tahoe.cmd -Action Finish -DisplayMode Fullscreen60
+.\Tahoe.cmd -Action Gpu -Gpu 2
+```
+
+### 2. 双显卡笔记本鼠标极卡 → 切「独显直连（MUX）」
+- 许多游戏本在默认混合模式下，内屏接在 Intel 核显上；如果虚拟机使用独显（如 RTX 5060）渲染，每一帧都需跨 PCIe 拷回核显显示，鼠标延迟会非常明显。
+- **最佳解法**：在笔记本控制中心（如华硕 Armoury Crate 奥创中心 → GPU 模式）切换到 **「独显输出 / 极速模式（Ultimate）」** 并重启 Windows，实测重启后帧间隔全部稳在 33 ms 以内。
+- **省电替代**：出门不插电切回混合模式时，可把虚拟机显卡切换为直连内屏的核显（`--gpu 2`）。
+
+### 3. 开机登录界面“双鼠标、点不动” → 键盘解锁 + 关 FileVault + 自动登录
+- macOS Tahoe 安装向导默认开启 **文件保险箱（FileVault）**。开机时在预启动解锁界面，macOS 显卡驱动尚未接管光标，可能出现一黑一白两个鼠标且点击无响应。
+- **进桌面方法**：点一下虚拟机窗口标题栏确保焦点在窗口内，直接**用键盘输入开机密码并按回车**。
+- **根治方法**：进入桌面后打开 **「系统设置 → 隐私与安全性 → 文件保险箱」关闭**，再到 **「系统设置 → 用户与群组 → 自动登录」选定当前用户**。以后每次开机直接进桌面。
+
+### 4. 图标太小、明暗混色发灰、动态壁纸显示不出
+- **图标过小**：打开 **「系统设置 → 显示器」**，选择 **「较大文字」** 或 **`1280×800` / `1440×900`（HiDPI 缩放）**。
+- **明暗层次发灰/混色**：`reims-vgpu` 不输出 HDR，且 Tahoe 液态玻璃（Liquid Glass）在 Vulkan 转译时存在广色域/半精度降级。打开 **「系统设置 → 显示器 → 颜色描述文件」** 选 **`sRGB IEC61966-2.1`**，并在 **「辅助功能 → 显示」** 开启 **「增强对比度」**，显示层次会立刻清晰很多。
+- **动态壁纸异常**：`reims-vgpu` 对 4K 视频硬解与 NVIDIA 渲染 Lake Tahoe 默认动态壁纸存在上游已知问题，请在 **「系统设置 → 壁纸」** 改用**静态高清壁纸**。
+- **无边框全屏 DPI 提示**：若 Windows 开启 150% 缩放且在未登录界面遇到 1.5× 鼠标偏移，开启上述“关 FileVault + 自动登录”直进桌面即可；全屏下按 **`Ctrl + Alt + Win`** 再按 `Alt + Tab` 或 `Win` 键随时切回 Windows。
+
+### 5. 联网与宿主机代理配置
+- 虚拟机走虚拟以太网（NAT），菜单栏 Wi-Fi 灰显属正常，国内网站可直接访问。
+- 如需在 macOS 中通过 Windows 宿主机的代理软件（如 Clash `127.0.0.1:7897`）访问外网：
+  - **方法 A**：宿主机代理软件开启 **「允许局域网连接」** → macOS 打开 **「系统设置 → 网络 → 以太网 → 详细信息 → 代理」** → 勾选 HTTP 与 HTTPS 代理，填服务器 **`10.0.2.2`**、端口 **`7897`**（改为你实际端口）。
+  - **方法 B**：宿主机代理软件直接开启 **TUN 模式**，虚拟机自动走代理。
+
 ## 故障排查
 
 | 情况 | 处理 |
@@ -75,4 +120,4 @@ sh /Volumes/Installer/install-macos.sh
 
 - [reims-vgpu](https://github.com/steelbrain/reims-vgpu/tree/6f5b0c81a8ef8debab47c51e31020919720f5bc6) [上游发行包](https://github.com/steelbrain/reims-vgpu/releases/tag/2026-12-22.6f5b0c8) 提供 [QEMU](https://github.com/steelbrain/qemu-reims-vgpu/tree/992d4da2a182769e482793351482644d0195db60)、[reims-util](https://github.com/steelbrain/reims-util/tree/fbf681d0a988c1fa738de897bc6c75c8158a99ab)、驱动和依赖。保留 x64 所需组件，移除未使用的架构、工具和调试符号，检查加载段及入口不变。许可、版本和第三方清单在 runtime 版本目录内。
 - 引导组件采用 [OpenCore 1.0.8](https://github.com/acidanthera/OpenCorePkg/releases/tag/1.0.8) 与 [OcBinaryData](https://github.com/acidanthera/OcBinaryData/tree/32500d5e3313f11cad00351ba1c6f9a4aa6cb0f7)。为了避免首次创建另行下载固件，使用 [Debian OVMF 2025.02-8+deb13u1](https://packages.debian.org/trixie/ovmf) 的普通 4 MiB 固件组合，许可见 `boot/OVMF-License.txt`。每台虚拟机生成自己的引导盘和固件变量文件。
-- 用空白测试盘验证过引导盘生成、配置校验和虚拟机创建流程。真实 Windows 主机上的系统安装、渲染和性能仍需验证。
+- 用空白测试盘验证过引导盘生成、配置校验和虚拟机创建流程；并已在真实 Windows 11 x64 主机（i7-14650HX + RTX 5060）上完成 **macOS Tahoe 26.7.5** 的全流程安装、Vulkan 加速与无边框全屏实机验证。

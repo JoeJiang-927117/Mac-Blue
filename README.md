@@ -1,13 +1,15 @@
 # ![Mac Blue Apple · Windows 11 · Intel x64](docs/assets/masthead.svg)
 
 <p align="center">
-  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; 独立版 2.0.0 &nbsp;·&nbsp; VMware 版 2.1.0
+  <strong>macOS 虚拟机启动器</strong> &nbsp;·&nbsp; 独立版 2.2.0（Tahoe 26.7.5 实机验证） &nbsp;·&nbsp; VMware 版 2.1.0
 </p>
 
 <p align="center">
+  <a href="#实机演示与截图">实机演示</a> &nbsp;·&nbsp;
   <a href="#快速开始">快速开始</a> &nbsp;·&nbsp;
+  <a href="#全屏与画质">画质与避坑</a> &nbsp;·&nbsp;
+  <a href="#脚本与配置">自定义盘符脚本</a> &nbsp;·&nbsp;
   <a href="#终端与开发">终端</a> &nbsp;·&nbsp;
-  <a href="#全屏与画质">画质</a> &nbsp;·&nbsp;
   <a href="#账号与软件">账号</a> &nbsp;·&nbsp;
   <a href="#常见问题">排错</a>
 </p>
@@ -25,17 +27,18 @@
       <td align="center"><a href="docs/assets/vmware.png"><img src="docs/assets/vmware.png" alt="VMware 启动器，已选择全屏启动"></a></td>
     </tr>
     <tr>
-      <td align="center"><strong>Tahoe 26</strong><br>Vulkan 加速</td>
+      <td align="center"><strong>Tahoe 26.7.5</strong><br>Vulkan / Metal 硬件加速（已实机验证）</td>
       <td align="center"><strong>Sequoia 15</strong><br>终端与日常开发</td>
     </tr>
     <tr>
-      <td align="center"><a href="downloads/MacBlue.exe" title="下载 MacBlue.exe"><strong>下载 EXE</strong></a> · <a href="Standalone.md">指南</a></td>
-      <td align="center"><a href="downloads/MacBlue-VMware.exe" title="下载 MacBlue-VMware.exe"><strong>下载 EXE</strong></a> · <a href="#快速开始">指南</a></td>
+      <td align="center"><a href="downloads/MacBlue.exe" title="下载 MacBlue.exe"><strong>下载整合 EXE (89.5 MB)</strong></a> · <a href="Standalone.md">完整教程</a> · <a href="Tahoe.cmd">自定义盘符脚本</a></td>
+      <td align="center"><a href="downloads/MacBlue-VMware.exe" title="下载 MacBlue-VMware.exe"><strong>下载 EXE</strong></a> · <a href="#vmware-版--安装-sequoia">指南</a></td>
     </tr>
   </tbody>
 </table>
 
 <p align="center">
+  <a href="https://github.com/JoeJiang-927117/Mac-Blue-Apple/releases/latest">Releases 下载页</a> &nbsp;·&nbsp;
   <a href="downloads/SHA256SUMS">SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/JoeJiang-927117/Mac-Blue-Apple/archive/refs/heads/main.zip">仓库 ZIP</a> &nbsp;·&nbsp;
   <a href="#脚本与配置">脚本</a> &nbsp;·&nbsp;
@@ -44,20 +47,81 @@
 
 > 使用前请确认符合 [Apple 软件许可](https://www.apple.com/legal/sla/)。macOS 虚拟化仅限符合许可条件的 Apple 品牌硬件。非 Apple 硬件无法使用 Apple 半虚拟化 GPU。两版均无法保证 Apple 账号服务或原生 Mac 的图形性能。
 
+## 实机演示与截图
+
+> **实测主机**：华硕天选 6 Pro（`FX608JMR`，Intel Core i7-14650HX + **NVIDIA GeForce RTX 5060 Laptop GPU** + 16 GB RAM，Windows 11 x64，BIOS/奥创中心开启**独显直连**）  
+> **实测系统**：**macOS Tahoe 26.7.5**（`25G450`），6 vCPU / 8 GB RAM / 128 GB 动态盘（置于 `E:\Virtual Machines\tahoe`，少占 C 盘），**120 Hz 无边框全屏**，`reims-vgpu` Vulkan 硬件加速。
+
+### 实录演示视频
+
+- **[点击下载 / 观看实机录屏 `tahoe-demo.mp4`（6.18 MB）](docs/assets/tahoe-demo.mp4)**（或见 [GitHub Release 页面](https://github.com/JoeJiang-927117/Mac-Blue-Apple/releases/latest) 在线播放）
+
+### 无损高清实机截图（点击查看大图）
+
+<p align="center">
+  <a href="docs/assets/tahoe-about-rtx5060.png"><img src="docs/assets/tahoe-about-rtx5060.png" alt="关于本机：macOS Tahoe 26.7.5 + GeForce RTX 5060 Laptop GPU 7.7 GB" width="100%"></a>
+</p>
+
+<table>
+  <tbody>
+    <tr>
+      <td width="50%" align="center">
+        <a href="docs/assets/tahoe-desktop.png"><img src="docs/assets/tahoe-desktop.png" alt="macOS Tahoe 26.7.5 桌面与液态玻璃程序坞"></a><br>
+        <sub>桌面小组件与液态玻璃 Dock（Retina HiDPI）</sub>
+      </td>
+      <td width="50%" align="center">
+        <a href="docs/assets/tahoe-settings.png"><img src="docs/assets/tahoe-settings.png" alt="macOS Tahoe 26.7.5 系统设置"></a><br>
+        <sub>系统设置与硬件加速界面</sub>
+      </td>
+    </tr>
+    <tr>
+      <td width="50%" align="center">
+        <a href="docs/assets/tahoe-safari.png"><img src="docs/assets/tahoe-safari.png" alt="Safari 浏览器实机运行"></a><br>
+        <sub>Safari 浏览器与虚拟以太网联网</sub>
+      </td>
+      <td width="50%" align="center">
+        <a href="docs/assets/tahoe-appstore.png"><img src="docs/assets/tahoe-appstore.png" alt="App Store 探索页"></a><br>
+        <sub>App Store 与应用渲染</sub>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
 ## 快速开始
 
-**独立版**　Windows 11 x64 上使用 [MacBlue.exe](downloads/MacBlue.exe)，无需 VMware。内置 x64 引擎、引导组件和 Vulkan 图形驱动。macOS 系统和 Windows 显卡驱动需另外获取。第三方图形驱动仍在 Beta 阶段。
+**独立版（推荐 · Tahoe 26.7.5 + Vulkan 硬件加速）**　Windows 11 x64 直接使用单文件整合包 **[MacBlue.exe](downloads/MacBlue.exe)**（约 89.5 MB，已内置 `reims-vgpu 2026-12-22`、`QEMU 11.1.90`、`reims-ctl`、`reims-util`、`OpenCore 1.0.8` 与 `OVMF` 固件），无需安装 VMware 或全局 QEMU。如果想把虚拟盘放在 **D 盘 / E 盘（不占 C 盘）** 并自动生成桌面快捷方式，可直接用仓库自带的 **[Tahoe.cmd](Tahoe.cmd) / [Tahoe-Setup.ps1](Tahoe-Setup.ps1)**。
 
-1. 先正常关闭其他虚拟机，确认 Windows 虚拟机监控程序平台已启用，主机有 Vulkan 显卡驱动。建议至少 16 GB 内存，系统盘预留 80 GiB。
-2. 双击 EXE，点「环境检查」。通过后选择「Tahoe 当前版」在线恢复和「智能全屏」，点「启动 macOS」。若有黑边，关机后选「原生全屏」。指定 26.4 和本地介质请看[独立版指南](Standalone.md)。
-3. 首次安装请按[新盘初始化步骤](Standalone.md#安装与再次启动)操作。进入桌面后正常关机，点「完成安装」弹盘并联网。下次用同一来源直接启动。
+1. **宿主机准备（仅需 2 项）**：
+   - 在 Windows「启用或关闭 Windows 功能」中勾选 **「Windows 虚拟机监控程序平台」（Windows Hypervisor Platform / WHPX）**，并确认 BIOS 虚拟化已开启。
+   - 安装显卡厂商最新 **Vulkan 驱动**。**双显卡游戏本（如天选 / 拯救者）强烈建议在奥创中心等控制软件切到「独显直连（Ultimate）」并重启 Windows**，可消除跨 PCIe 拷帧导致的鼠标卡顿。
+   - 建议主机至少 16 GB 内存，目标分区预留 **60–80 GiB** 空间（装完系统初始约占 35 GB）。
+2. **创建并安装 Tahoe 26.7.5**：
+   - **图形界面一键装**：双击 `MacBlue.exe` → 点「环境检查」→ 选择 **「Tahoe 当前版」** 和「智能全屏」→ 点「启动 macOS」。
+   - **自定义非 C 盘（如 E 盘）一键装**：解压仓库，双击 [Tahoe.cmd](Tahoe.cmd) 或在 PowerShell 运行：
+     ```powershell
+     .\Tahoe-Setup.ps1 -VMDir "E:\Virtual Machines\tahoe" -Cpus 6 -Memory 8G -Gpu 1 -CreateDesktopShortcut
+     ```
+   - 首次启动进入 macOS 恢复界面后，按 [新盘初始化步骤](Standalone.md#安装与再次启动) 将空白 `QEMU NVMe Ctrl Media` 抹成 APFS（名称 `Macintosh HD`），点 **「重新安装 macOS Tahoe」** 联网等待完成（约需下载 17 GB，剩余时间开头常虚报数小时属正常现象）。
+3. **首次进桌面后的 4 个必做设置（实机经验总结）**：
+   - **解决开机锁屏双鼠标点不动**：macOS Tahoe 默认开启 FileVault，预启动解锁屏尚未加载显卡驱动，直接点一下窗口标题栏并**用键盘盲打密码回车**进桌面；进桌面后立刻打开 **「系统设置 → 隐私与安全性 → 文件保险箱（FileVault）」关闭**，并在 **「用户与群组 → 自动登录」选择你的账号**，此后开机直进桌面。
+   - **调大图标与锐利画质**：打开 **「系统设置 → 显示器」**，选 **「较大文字」** 或 **`1280×800 / 1440×900`（HiDPI）**；**颜色描述文件**改为 **`sRGB IEC61966-2.1`**，并在 **「辅助功能 → 显示」开启「增强对比度」**，可解决液态玻璃明暗发灰混色问题。
+   - **更换静态壁纸**：打开 **「系统设置 → 壁纸」**，换用静态高清壁纸，避开 4K 航拍视频与默认 Lake Tahoe 动态壁纸的已知 Vulkan 转译异常。
+   - **完成收尾并切纯无边框全屏**：从苹果菜单正常关机，图形版点「完成安装」；脚本版运行 `.\Tahoe.cmd -Action Finish`（自动弹出安装盘、删除 2.7 GB 残留 `installer.img`、切 120 Hz 无边框全屏并创建桌面快捷方式 `macOS Tahoe.lnk`）。全屏下按 **`Ctrl + Alt + Win`** 再按 `Alt + Tab` 即可切回 Windows。
 
 <details>
-<summary><strong>找不到 Tahoe 26.4，为什么还可以选「当前版」？</strong></summary>
+<summary><strong>为什么直接选「Tahoe 当前版（26.7.5）」而不是 26.4？</strong></summary>
 
-「当前版」经 Apple 在线恢复安装可用的 Tahoe，小版本由 Apple 决定。「Tahoe 26.4」会[明确指定 26.4](standalone/Machine.cs)，需要 Apple 软件更新目录仍列出完整安装包。下载失败时不会自动替换版本。
+2026 年 12 月 26 日实测，Apple 官方软件更新目录与 CDN 已停供 `macOS Tahoe 26.4`（产品编号 `122-10756`，CDN 返回 `HTTP 403`）。而 `reims-vgpu` 驱动要求 **macOS 26.4 或更高版本**，因此直接选择 **「Tahoe 当前版」** 联网恢复即可安装当前官方最新稳定版 **Tahoe 26.7.5（`25G450`）**，同样完整支持 RTX 5060 等显卡的 Vulkan/Metal 硬件加速，且包含全部最新安全更新。
 
-[SOFA 历史清单](https://github.com/macadmins/sofa/blob/ef7c949f26b822de2cc052cd4674e13589a74986/v1/macos_data_feed.json#L14744-L14753)记录了 26.4 的构建号 `25E246`、产品编号 `122-10756` 和约 18.25 GB 的安装包。历史记录不能证明今天仍可下载。安装后在 macOS 终端运行 `sw_vers` 核对版本和构建号。
+</details>
+
+<details>
+<summary><strong>虚拟机联网与外网代理怎么配？（Wi-Fi 显示灰色但其实已联网）</strong></summary>
+
+- 虚拟机使用 **虚拟有线网卡（以太网 NAT）**，菜单栏 Wi-Fi 图标显示灰色属正常现象，国内网站（Safari / 微信等）可直接联网使用。
+- 若 Windows 宿主机开着普通 HTTP 代理（如 `127.0.0.1:7897`），QEMU 默认不走宿主系统代理。想让 macOS 也走宿主机代理访问外网，任选一种：
+  1. **推荐**：在 Windows 代理软件中开启 **「允许局域网连接（Allow LAN）」**；在 macOS 打开 **「系统设置 → 网络 → 以太网 → 详细信息 → 代理」**，勾选 HTTP 和 HTTPS 代理，服务器填 **`10.0.2.2`**（QEMU 固定指向 Windows 宿主机的网关），端口填宿主机代理端口（如 `7897`）。
+  2. **或直接在宿主机代理软件开启 TUN 模式**，macOS 内无需任何配置即可自动接管流量。
 
 </details>
 
@@ -244,6 +308,7 @@ Agent 默认在虚拟机内工作。要编辑 Windows 上的项目，可在 macO
 
 | Windows 入口 | 用途 |
 | --- | --- |
+| [Tahoe.cmd](Tahoe.cmd) / [Tahoe-Setup.ps1](Tahoe-Setup.ps1) | 独立版 CLI 一键部署与管理：支持指定非 C 盘（如 E 盘）建机、自定义核数、一键弹盘清缓存、切 120/60 Hz 无边框全屏并创建桌面快捷方式 |
 | [Start.cmd](Start.cmd) | 用 [OC4VM 3.0.1](https://github.com/DrDonk/OC4VM/releases/tag/3.0.1) 和 VMware 全屏启动 Sequoia，首次创建会准备恢复盘 |
 | [Windowed.cmd](Windowed.cmd) | 在普通窗口打开同一台 VMware 虚拟机 |
 
